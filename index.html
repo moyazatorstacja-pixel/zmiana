@@ -402,7 +402,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='1.7',APP_DATE='21.12.2026';
+const APP_VER='1.7.1',APP_DATE='21.12.2026';
 const KEEP_PHOTOS_DAYS=45, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -2140,7 +2140,7 @@ function colVal(c){return {acks,cfg,hist,exps,swaps,graf,sched,audits,tst}[c]}
 function flushScan(){if(!syncOn()||!sync.init){scanQ.clear();return}scanQ.forEach(c=>scan(c));scanQ.clear()}
 function scan(col){
   const seen=new Set(),now=Date.now();let ch=false;
-  for(const [id,d] of recs(col)){const k=col+'|'+id;seen.add(k);const h=hashStr(JSON.stringify(d));if(!meta[k]||meta[k].h!==h){meta[k]={h,u:now};dirty[k]=now;ch=true}}
+  for(const [id,d] of recs(col)){const k=col+'|'+id;seen.add(k);if(col==='cfg'&&!(d&&d.staff&&d.staff.length))continue;/* puste ustawienia nigdy nie idą do bazy */const h=hashStr(JSON.stringify(d));if(!meta[k]||meta[k].h!==h){meta[k]={h,u:now};dirty[k]=now;ch=true}}
   for(const k in meta)if(k.startsWith(col+'|')&&!seen.has(k)&&!meta[k].del){meta[k]={h:'del',u:now,del:1};dirty[k]=now;ch=true}
   if(ch){localStorage.setItem('pz_meta',JSON.stringify(meta));localStorage.setItem('pz_dirty',JSON.stringify(dirty));syncSoon()}
 }
@@ -2165,7 +2165,8 @@ function applyRemote(items,force){
   try{
     for(const it of items){const k=it.col+'|'+it.id,m=meta[k];
       if(!COLKEY[it.col])continue;
-      if(!force&&m&&m.u>=it.u)continue;
+      if(!force&&m&&m.u>=it.u&&!(it.col==='cfg'&&it.data&&(it.data.staff||[]).length&&!(cfg.staff||[]).length))continue;
+      if(it.col==='cfg'&&it.data&&!(it.data.staff||[]).length&&(cfg.staff||[]).length)continue;/* pustych ustawień nie przyjmujemy */
       if(force&&it.data==null)continue;
       applyRec(it.col,it.id,it.data);
       meta[k]={h:it.data==null?'del':hashStr(JSON.stringify(it.data)),u:it.u,del:it.data==null?1:0};delete dirty[k];touched.add(it.col)}
@@ -2196,10 +2197,11 @@ async function doSync(){
         applyRemote(j.items,true);
       } else {
         const fresh=!cfg.staff.length&&!hist.length;
+        if(!fresh&&!cfg.staff.length){const rc=j.items.find(it=>it.col==='cfg'&&it.data&&(it.data.staff||[]).length);if(rc)applyRemote([rc],true)}
         if(fresh)applyRemote(j.items,true);
         else{const have=new Set(Object.values(SYNC_MAP).flatMap(c=>recs(c).map(([id])=>c+'|'+id)));applyRemote(j.items.filter(it=>!have.has(it.col+'|'+it.id)),true)}
-        const ids=new Set(phq);hist.forEach(r=>allPhotos(r).forEach(x=>ids.add(x)));
-        Object.values(cfg.lists||{}).forEach(L=>L.forEach(sec=>sec.items.forEach(it=>{if(it.ref)ids.add(it.ref)})));
+        const ids=new Set(phq);if(!fresh)hist.forEach(r=>allPhotos(r).forEach(x=>ids.add(x)));
+        if(!fresh)Object.values(cfg.lists||{}).forEach(L=>L.forEach(sec=>sec.items.forEach(it=>{if(it.ref)ids.add(it.ref)})));
         phq=[...ids];LS.set('pz_phq',phq);
       }
       sync.since=j.now-2000;sync.init=true;LS.set('pz_sync',sync);
