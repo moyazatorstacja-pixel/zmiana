@@ -94,6 +94,7 @@ h2+.pi,.mut+.pi{border-top:0}
 .ir{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);align-items:flex-start}.ir:first-of-type{border-top:0}.ir .s{width:26px;height:26px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;background:var(--bg);color:var(--mut)}.ir .s.ok{background:var(--okbg);color:var(--ok)}.ir .s.bad{background:var(--badbg);color:var(--bad)}.ir .b{flex:1;min-width:0}.ir .n{font-size:14px;margin-top:3px;color:#374151}.ir .phs{margin-top:6px}
 .dsec{border:1px solid var(--line);border-radius:12px;margin-top:10px;overflow:hidden}.dsec>summary{list-style:none;cursor:pointer;padding:11px 12px;font-weight:700;display:flex;justify-content:space-between;gap:8px;background:#f8fafc}.dsec>summary::-webkit-details-marker{display:none}.dsec>div{padding:2px 12px 8px}.dsec[open]>summary{border-bottom:1px solid var(--line)}
 .ctl{padding:7px 0;border-top:1px solid var(--line);font-size:15px}.ctl:first-of-type{border-top:0}.ctl.p1{color:var(--bad);font-weight:700}
+@media print{header,#bar,.noprint,.prog{display:none!important}body{background:#fff}main{padding:0;max-width:none}.card{border:0;padding:0}.rep{font-size:12pt}}
 .al{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}.al .hi{margin:0;border:1px solid var(--line);flex:1}.al.p1 .hi{border-left:6px solid var(--bad)}.al.p2 .hi{border-left:6px solid #f59e0b}.al.p3 .hi{border-left:6px solid #eab308}.al .chip{padding:0 14px}.al .hi .small{line-height:1.45}
 .badge.w{background:#fef3c7;color:#92400e}
 .rep{white-space:pre-wrap;word-wrap:break-word;font-family:inherit;font-size:15px;margin:0}
@@ -402,7 +403,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='1.7.1',APP_DATE='21.12.2026';
+const APP_VER='1.8',APP_DATE='21.12.2026';
 const KEEP_PHOTOS_DAYS=45, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -453,7 +454,7 @@ const saveAudits=()=>LS.set('pz_audit',audits);
 const weekKey=ds=>{const x=new Date(ds+'T12:00');x.setDate(x.getDate()-(x.getDay()+6)%7);return dstr(x)};
 function nightDate(){const d=new Date(),h=d.getHours();if(h>=19)return dstr(d);if(h<7){const y=new Date(d);y.setDate(y.getDate()-1);return dstr(y)}return null}
 function auditNightFor(wk){
-  if(!audits[wk]&&sync.role==='manager')return null;
+  if(!audits[wk]&&(sync.role==='manager'||sync.role==='priv'))return null;
   if(!audits[wk]){
     const ref=nightDate()||todayStr(),c=[];
     for(let i=0;i<7;i++){const x=new Date(wk+'T12:00');x.setDate(x.getDate()+i);const ds=dstr(x);if(ds>=ref)c.push(ds)}
@@ -812,7 +813,41 @@ function helloHTML(){
   let dt=d.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'});dt=dt.charAt(0).toUpperCase()+dt.slice(1);
   return '<div class="hello"><b>'+g+'!</b><span>'+dt+(cfg.station?' · '+esc(cfg.station):'')+'</span></div>';
 }
+/* ===== prywatny telefon pracownika ===== */
+let me=LS.get('pz_me','');
+function myShifts(name,days){
+  const out=[],t=todayStr();
+  for(let i=0;i<days;i++){const ds=addDays(t,i),k=ds.slice(0,7),g=graf[k];if(!g||!g.pub)continue;const c=((g.rows||{})[name]||{})[+ds.slice(8)];if(c==='D'||c==='N'||c==='U')out.push({ds,c})}
+  return out;
+}
+function privHomeHTML(){
+  let h='';
+  if(!me||!cfg.staff.includes(me)){
+    if(!cfg.staff.length)return h+helloHTML()+'<div class="card"><h2>⏳ Łączę z bazą stacji…</h2><div class="mut small">Chwilę to potrwa. Jeśli nic się nie dzieje, sprawdź internet.</div></div>';
+    return h+helloHTML()+'<div class="card"><h2>👋 Kim jesteś?</h2><div class="mut small">Wybierz siebie – zapamiętam to na tym telefonie.</div><div class="grid2" style="margin:10px 0 0">'+
+      cfg.staff.map(n=>'<button class="btn ghost" style="margin:0" data-act="setme" data-v="'+esc(n)+'">'+esc(n)+'</button>').join('')+'</div></div>';
+  }
+  const d=new Date(),hr=d.getHours(),g=hr>=22||hr<5?'Dobrej nocy':hr>=18?'Dobry wieczór':'Cześć';
+  let dt=d.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'});dt=dt.charAt(0).toUpperCase()+dt.slice(1);
+  h+='<div class="hello"><b>'+g+', '+esc(me.split(' ')[0].charAt(0)+me.split(' ')[0].slice(1).toLowerCase())+'!</b><span>'+dt+(cfg.station?' · '+esc(cfg.station):'')+'</span></div>';
+  const ms=myShifts(me,14);
+  h+='<button class="crew" data-act="graf"><span class="t">Twoje najbliższe zmiany</span>'+
+    (ms.length?ms.slice(0,6).map(x=>'<span class="r"><em>'+(x.ds===todayStr()?'dziś':x.ds===addDays(todayStr(),1)?'jutro':new Date(x.ds+'T12:00').toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'numeric'}))+'</em><b>'+(x.c==='D'?'☀️ dzień 7–19':x.c==='N'?'🌙 noc 19–7':'🏖️ urlop')+'</b></span>').join('')
+      :'<span class="r"><b>Brak zmian w opublikowanym grafiku na 2 tygodnie</b></span>')+'</button>';
+  const nb=swaps.filter(x=>x.bOk!==false&&!x.mgr&&(x.from===me||x.to===me)).length;
+  const nm=nextMonth(),open=schIsOpen(),left=20-new Date().getDate(),mn=monthName(nm).split(' ')[0],sent=!!((sched[skey(nm)]||{})[me]);
+  h+='<div class="tg">'+
+    tileHTML('graf','👥','c1','Grafik','Cały zespół')+
+    tileHTML('swap','🔄','c2','Zamiany zmian',nb?nb+' czeka na kierownika':'Poproś o zamianę')+
+    tileHTML('sch','✍️','c4','Propozycje grafiku',open?(sent?'Na '+mn+' · wysłane ✓':(left<=5?{t:'Na '+mn+' · zostało '+(left+1)+' '+plural(left+1,'dzień','dni','dni'),r:1}:'Na '+mn+' · do '+schDeadline())):'Od 1. dnia miesiąca',open&&!sent&&left<=5?'!':'',)+
+  '</div>';
+  h+='<button class="mgrlink" data-act="privwho">🙋 To nie Ty? Zmień osobę</button>';
+  h+='<div class="ver">Wersja '+APP_VER+' · '+APP_DATE+' · prywatny telefon</div>';
+  if(!standalone)h+='<div class="card tip" style="margin-top:12px">📲 <b>Dodaj do ekranu głównego:</b> Android – Chrome ⋮ → „Dodaj do ekranu głównego”. iPhone – Safari → Udostępnij → „Do ekranu początkowego”.</div>';
+  return h;
+}
 function homeHTML(){
+  if(sync.role==='priv')return privHomeHTML();
   let h=helloHTML();
   if(!cfg.staff.length)h+='<div class="card warn"><h2>⚙️ Pierwsze uruchomienie</h2><div class="small">Kierownik: wejdź w <b>Panel kierownika → Ustawienia</b>, ustaw swój PIN, dodaj pracowników i produkty celu.</div></div>';
   if(auditDue()&&!(draft&&draft.kind==='audit'))h+=draft?'<div class="card warn"><h2>🔍 Tej nocy: audyt Caffe MOYA</h2><div class="small">Najpierw dokończ rozpoczętą checklistę.</div></div>'
@@ -1258,7 +1293,7 @@ function taskMgrHTML(){
     '<div class="card"><h2>📋 Zadania</h2><div class="mut small">Edycja w Ustawieniach → Zadania specjalne.</div>'+(rows||'<div class="mut small">Brak zadań.</div>')+'</div>';
 }
 function swapHTML(){
-  if(!swDraft)swDraft={type:'swap',from:'',to:'',d1:'',s1:'D',d2:'',s2:'N',note:''};
+  if(!swDraft)swDraft={type:'swap',from:sync.role==='priv'?me:'',to:'',d1:'',s1:'D',d2:'',s2:'N',note:''};
   const d=swDraft,sel=f=>'<select data-sw="'+f+'"><option value="">— wybierz —</option>'+cfg.staff.map(n=>'<option value="'+esc(n)+'"'+(d[f]===n?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>';
   const shc=f=>'<div class="chips" style="margin-top:6px">'+[['D','☀️ Dzień'],['N','🌙 Noc']].map(([k,l])=>'<button class="chip'+(d[f]===k?' on':'')+'" data-act="swsh" data-f="'+f+'" data-v="'+k+'">'+l+'</button>').join('')+'</div>';
   const t=todayStr(),open=swaps.filter(x=>!x.mgr&&x.bOk!==false),done=swaps.filter(x=>(x.mgr||x.bOk===false)&&Date.now()-(x.mgr?x.mgr.at:x.bAt)<14*864e5);
@@ -1343,6 +1378,70 @@ function weekSummary(wk){
   const avgM=k=>{const xs=rs.filter(r=>r.kind===k&&r.ped&&r.motionOk&&!r.abandoned);return xs.length?Math.round(xs.reduce((a,r)=>a+(r.steps||0),0)/xs.length*M_PER_STEP):null};
   const mv={start:avgM('start'),end:avgM('end'),audit:avgM('audit')};
   return{st,en,cnt,aud,au,tasks,tOk,mm,bl,lt,old,lateF,ab,sales,waste,top,expD,expLate,mv,n:rs.length};
+}
+/* ===== raport miesięczny dla kierownika regionu ===== */
+let repMonth=null,repNamed=false;
+function monthStats(mk){
+  const y=+mk.slice(0,4),m=+mk.slice(5)-1,st=new Date(y,m,1).getTime(),en=new Date(y,m+1,1).getTime(),now=Date.now();
+  const rs=hist.filter(r=>r.done>=st&&r.done<en),ok=r=>!r.abandoned;
+  const real=hist.filter(r=>r.kind!=='audit'&&!r.mgrStart),first=real.length?Math.min(...real.map(r=>r.created)):now;
+  const f0=new Date(first);f0.setHours(0,0,0,0);const from=Math.max(st,f0.getTime()),to=Math.min(now,en),days=Math.max(0,Math.round((to-from)/864e5));
+  const starts=rs.filter(r=>r.kind==='start'&&ok(r)),ends=rs.filter(r=>r.kind==='end'&&ok(r)),auds=rs.filter(r=>r.kind==='audit'&&ok(r));
+  const ab=rs.filter(r=>r.abandoned).length,lateF=rs.filter(r=>r.lateFinish).length,noEnd=starts.filter(r=>!r.prevEndId).length;
+  const sum=f=>rs.reduce((a,r)=>a+f(r),0);
+  const mm=sum(r=>mismatches(r).length),bl=sum(r=>r.blocked||0),lt=sum(r=>lateCount(r)),gal=sum(r=>(r.oldPhotos||0)+(r.galBlocked||0));
+  const avgT=xs=>{const v=xs.map(r=>speed(r).mins).filter(x=>x>0);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null};
+  const missedA=Object.entries(audits).filter(([wk,a])=>a&&a.night&&new Date(a.night+'T12:00').getTime()>=st&&new Date(a.night+'T12:00').getTime()<en&&a.night<(nightDate()||todayStr())&&!auditDoneFor(a.night)).map(([,a])=>a.night);
+  const sales={},waste={};ends.forEach(r=>{for(const id in r.sales||{})sales[id]=(sales[id]||0)+(+r.sales[id]||0);for(const id in r.waste||{})waste[id]=(waste[id]||0)+(+r.waste[id]||0)});
+  const pc=ends.map(r=>shiftGoals(r).avg).filter(x=>x!=null),avgGoal=pc.length?Math.round(pc.reduce((a,b)=>a+b,0)/pc.length):null;
+  const tasks=ends.flatMap(r=>r.taskDone||[]),tOk=tasks.filter(x=>x.ok).length;
+  const top=topErrors(rs,'start').slice(0,5);
+  const inM=t=>t>=st&&t<en;
+  const expAdded=exps.filter(e=>inM(e.addedAt)).length,expDone=exps.filter(e=>e.done&&inM(e.done.at)),expLate=expDone.filter(e=>dstr(new Date(e.done.at))>e.date).length;
+  const expOver=exps.filter(e=>!e.done&&e.date<todayStr()&&inM(new Date(e.date+'T12:00').getTime())).length;
+  const swOk=swaps.filter(x=>x.mgr&&x.mgr.ok&&inM(x.mgr.at)).length;
+  const P={};rs.filter(r=>r.filler&&r.kind!=='audit').forEach(r=>{const o=P[r.filler]||(P[r.filler]={n:0,t:[],iss:0});o.n++;const sp=speed(r).mins;if(sp)o.t.push(sp);o.iss+=mismatches(r).length+(r.blocked||0)+lateCount(r)+(r.oldPhotos||0)+(r.galBlocked||0)+(r.abandoned?1:0)});
+  return{y,m,st,en,days,starts,ends,auds,ab,lateF,noEnd,mm,bl,lt,gal,tS:avgT(starts),tE:avgT(ends),missedA,sales,waste,avgGoal,tasks,tOk,top,expAdded,expDone,expLate,expOver,swOk,P,n:rs.length};
+}
+function monthText(mk,named){
+  const S=monthStats(mk),L=[],pct=(a,b)=>b?Math.round(a/b*100)+'%':'–';
+  const mn=new Date(S.y,S.m,1).toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
+  L.push('📊 *RAPORT MIESIĘCZNY – '+mn.toUpperCase()+'*');
+  L.push((cfg.station?'Stacja: '+cfg.station+' · ':'')+'Przygotowano: '+fmt(Date.now()));
+  if(S.days)L.push('Okres w aplikacji: '+S.days+' '+plural(S.days,'dzień','dni','dni'));
+  L.push('');L.push('✅ *Przekazanie zmiany*');
+  L.push('• Przyjęcia zmiany: '+S.starts.length+(S.days?' z '+S.days*2+' ('+pct(S.starts.length,S.days*2)+')':''));
+  L.push('• Zdania zmiany: '+S.ends.length+(S.days?' z '+S.days*2+' ('+pct(S.ends.length,S.days*2)+')':''));
+  if(S.tS!=null||S.tE!=null)L.push('• Średni czas wypełniania: przyjęcie '+(S.tS??'–')+' min · zdanie '+(S.tE??'–')+' min');
+  L.push('• Nieukończone: '+S.ab+' · po czasie: '+S.lateF+' · przyjęcia bez zdania poprzedniej zmiany: '+S.noEnd);
+  L.push('');L.push('🔍 *Audyty Caffe MOYA*');
+  if(S.auds.length){S.auds.forEach(r=>L.push('• '+fmtD(dstr(new Date(r.done)))+': '+String(auditScore(r).pct).replace('.',',')+'%'));const av=S.auds.reduce((a,r)=>a+auditScore(r).pct,0)/S.auds.length;L.push('• Średnio: '+String(Math.round(av*10)/10).replace('.',',')+'%')}
+  else L.push('• Brak wykonanych audytów');
+  if(S.missedA.length)L.push('• ❌ Niewykonane: '+S.missedA.map(d=>fmtD(d)).join(', '));
+  L.push('');L.push('🛡️ *Rzetelność*');
+  L.push('• Niezgodności (zmiana zgłosiła OK, a stan był zły): '+S.mm);
+  L.push('• Szybkie odklikiwanie: '+S.bl+' · zdjęcia kontrolne po czasie: '+S.lt+' · próby zdjęć z galerii: '+S.gal);
+  if(S.top.length){L.push('');L.push('❗ *Najczęstsze problemy zastane przy przyjęciu*');S.top.forEach(o=>L.push('• '+o.t+' – '+o.n+'×'))}
+  if(cfg.goals.length){L.push('');L.push('🎯 *Sprzedaż produktów celu*');
+    cfg.goals.forEach(g=>{const n=S.sales[g.id]||0;L.push('• '+g.name+': '+n+' szt.'+(g.target?' / cel '+g.target+' ('+pct(n,g.target)+')':''))});
+    if(S.avgGoal!=null)L.push('• Średnie wykonanie celu na zmianę: '+S.avgGoal+'%')}
+  if((cfg.waste||[]).length){const ws=cfg.waste.filter(w=>S.waste[w.id]);L.push('');L.push('🗑️ *Straty gastro*');if(ws.length)ws.forEach(w=>L.push('• '+w.name+': '+S.waste[w.id]+' szt.'));else L.push('• Brak zgłoszonych strat')}
+  L.push('');L.push('📅 *Krótkie terminy*');
+  L.push('• Zgłoszone: '+S.expAdded+' · zdjęte z półki: '+S.expDone.length+(S.expLate?' (po terminie: '+S.expLate+')':'')+(S.expOver?' · ⚠️ niepotwierdzone po terminie: '+S.expOver:''));
+  if(S.tasks.length){L.push('');L.push('🎯 *Zadania specjalne*: wykonane '+S.tOk+' z '+S.tasks.length+' ('+pct(S.tOk,S.tasks.length)+')')}
+  L.push('');L.push('👥 *Zespół*: zatwierdzone zamiany zmian: '+S.swOk);
+  if(named){const P=Object.entries(S.P).sort((a,b)=>a[1].iss/a[1].n-b[1].iss/b[1].n);if(P.length){L.push('');L.push('📋 *Wypełnione checklisty – wg osób*');P.forEach(([n,o])=>L.push('• '+n+': '+o.n+' '+plural(o.n,'lista','listy','list')+(o.t.length?' · śr. '+Math.round(o.t.reduce((a,b)=>a+b,0)/o.t.length)+' min':'')+' · uwagi: '+o.iss))}}
+  return L.join('\n');
+}
+function monthHTML(){
+  const now=new Date(),mk=repMonth||(now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'));
+  const y=+mk.slice(0,4),m=+mk.slice(5)-1,mn=new Date(y,m,1).toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
+  return '<div class="card noprint"><div class="seg"><button class="segb" data-act="repm" data-v="-1">‹</button><button class="segb on" style="flex:3">'+esc(mn.charAt(0).toUpperCase()+mn.slice(1))+'</button><button class="segb" data-act="repm" data-v="1">›</button></div>'+
+    '<label class="chk"><input type="checkbox" data-repnamed="1"'+(repNamed?' checked':'')+'> Dołącz wyniki imienne pracowników</label></div>'+
+    '<div class="card"><pre class="rep">'+esc(monthText(mk,repNamed)).replace(/\*([^*\n]+)\*/g,'<b>$1</b>')+'</pre></div>'+
+    '<div class="grid2 noprint"><button class="btn" style="margin:0" data-act="repshare">📤 Wyślij</button><button class="btn ghost" style="margin:0" data-act="repcopy">📋 Kopiuj</button></div>'+
+    '<button class="btn ghost noprint" data-act="repprint">🖨️ Drukuj / zapisz jako PDF</button>'+
+    '<div class="mut small noprint" style="margin-top:8px">„Wyślij” – np. WhatsApp lub e-mail do kierownika regionu. „Drukuj” → wybierz drukarkę „Zapisz jako PDF”.</div>';
 }
 function sumText(wk){
   const S=weekSummary(wk),e=new Date(S.en-864e5),L=[];
@@ -1435,6 +1534,22 @@ function alertsHTML(){
   if(A.some(a=>a.ack))h+='<button class="btn ghost sm" data-act="ackall">✓ Oznacz wszystko jako przejrzane</button>';
   return h+'</div>';
 }
+let resetSel={hist:true,audits:true,tasks:true,exps:false,swaps:false,sched:false};
+function resetHTML(){
+  const opt=(k,l,n)=>'<label class="chk"><input type="checkbox" data-reset="'+k+'"'+(resetSel[k]?' checked':'')+'> <span><b>'+l+'</b><br><span class="mut small">'+n+'</span></span></label>';
+  const ns=Object.values(sched).reduce((a,o)=>a+Object.keys(o||{}).length,0);
+  return '<div class="card warn"><h2>🧹 Wyczyść dane testowe</h2><div class="small">Zaznacz, co usunąć. Zmiana obejmie <b>wszystkie urządzenia</b> (telefon służbowy, laptop, iPhone) i <b>nie da się jej cofnąć</b>.</div></div>'+
+    '<div class="card"><h2>Do usunięcia</h2>'+
+      opt('hist','Raporty z checklist i audytów','Teraz: '+hist.length+'. Razem z „Do sprawdzenia”, rankingiem i podsumowaniami.')+
+      opt('audits','Losowania audytu Caffe MOYA','Nowa noc audytu wylosuje się od nowa.')+
+      opt('tasks','Zadania specjalne – historia wykonania','Zadania zostają, liczniki „kiedy ostatnio” startują od zera.')+
+      opt('exps','Krótkie terminy','Teraz: '+exps.length+'. Odznacz, jeśli to prawdziwe zgłoszenia.')+
+      opt('swaps','Zamiany zmian','Teraz: '+swaps.length+'.')+
+      opt('sched','Propozycje grafiku','Teraz: '+ns+'. Odznacz, jeśli pracownicy już wpisali prawdziwe propozycje na styczeń.')+
+    '</div>'+
+    '<div class="card"><h2>Zostaje bez zmian</h2><div class="small">Pracownicy, PIN, nazwa stacji, listy kontrolne, cele, zadania, straty, grafik, lista produktów i połączenie z bazą.</div></div>'+
+    '<button class="btn big red" data-act="resetgo">🧹 Usuń zaznaczone</button><button class="btn ghost sm" data-act="set">Anuluj</button>';
+}
 function panelHTML(){
   const wk=hist.filter(r=>Date.now()-r.done<7*864e5);
   const sn=soonExps().length,dn=dueExps().length,nsw=swaps.filter(x=>x.bOk!==false&&!x.mgr).length;
@@ -1447,6 +1562,7 @@ function panelHTML(){
       tileHTML('hist','📚','c1','Raporty','Wszystkie checklisty i audyty')+
       tileHTML('stats','📊','c5','Ranking i statystyki','Rzetelność, problemy, sprzedaż')+
       tileHTML('summary','📈','c4','Podsumowanie tygodnia','Gotowe do wysłania')+
+      tileHTML('month','🗂️','c5','Raport miesięczny','Dla kierownika regionu')+
       tileHTML('grafmgr','👥','c1','Grafik','Wklej z Excela, opublikuj')+
       tileHTML('swapmgr','🔄','c2','Zamiany zmian',nsw?{t:nsw+' do decyzji',r:1}:'Brak próśb',nsw)+
       tileHTML('schmgr','✍️','c4','Propozycje grafiku',esc(monthName(v).split(' ')[0])+' · '+nsch+'/'+cfg.staff.length)+
@@ -1521,7 +1637,7 @@ function setHTML(){
   h+='<button class="btn ghost sm" data-act="caddsec">＋ Nowa sekcja</button><button class="btn ghost sm" data-act="cdefault">↺ Przywróć domyślną listę</button></div>';
   h+=syncCardHTML();
   h+='<div class="card"><h2>💾 Dane</h2><div class="mut small">Wszystko zapisuje się tylko na tym telefonie. Nie czyść danych przeglądarki.</div>'+
-    '<button class="btn ghost sm" data-act="export">Pobierz kopię historii (plik)</button><button class="btn red sm" data-act="wipe">Usuń wszystkie dane</button></div>';
+    '<button class="btn ghost sm" data-act="export">Pobierz kopię historii (plik)</button><button class="btn ghost sm" data-act="resetopen">🧹 Wyczyść dane testowe</button><button class="btn red sm" data-act="wipe">Usuń wszystkie dane</button></div>';
   return h;
 }
 
@@ -1530,8 +1646,10 @@ function render(){
   const m=$('main'),bar=$('#bar'),prog=$('.prog');
   if(route.name==='form'&&!draft)route={name:'home'};
   if(route.name==='set'&&!cfgEdit)route={name:'home'};
-  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr'].includes(route.name)&&!mgrOpen())route={name:'lock',arg:'panel'};
-  const titles={graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',summary:'Podsumowanie tygodnia',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',done:'Zapisano'};
+  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','month'].includes(route.name)&&!mgrOpen())route={name:'lock',arg:'panel'};
+  if(sync.role==='priv'&&!['home','graf','swap','sch'].includes(route.name))route={name:'home'};
+  if(sync.role==='priv'){if(!schBy&&me)schBy=me;if(!grMine&&me)grMine=me}
+  const titles={reset:'Dane testowe',month:'Raport miesięczny',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',summary:'Podsumowanie tygodnia',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',done:'Zapisano'};
   $('#title').textContent=titles[route.name]||'';
   $('#back').style.visibility=route.name==='home'?'hidden':'visible';
   prog.hidden=route.name!=='form';
@@ -1542,6 +1660,7 @@ function render(){
     case 'hist':m.innerHTML=histHTML();break;
     case 'stats':m.innerHTML=statsHTML();break;
     case 'panel':m.innerHTML=panelHTML();break;
+    case 'reset':m.innerHTML=resetHTML();break;
     case 'exp':m.innerHTML=expHTML();break;
     case 'auditmgr':m.innerHTML=auditMgrHTML();break;
     case 'taskmgr':m.innerHTML=taskMgrHTML();break;
@@ -1550,6 +1669,7 @@ function render(){
     case 'grafmgr':m.innerHTML=grafMgrHTML();break;
     case 'swapmgr':m.innerHTML=swapMgrHTML();break;
     case 'summary':m.innerHTML=summaryHTML();break;
+    case 'month':m.innerHTML=monthHTML();break;
     case 'sch':m.innerHTML=schHTML();break;
     case 'schmgr':m.innerHTML=schMgrHTML();break;
     case 'expmgr':m.innerHTML=expMgrHTML();break;
@@ -1791,6 +1911,9 @@ document.addEventListener('click',async e=>{
     case 'exp': expKeep=null;expEdit=null;prodLoad();go('exp'); break;
     case 'syncrole': syncForm.role=b.dataset.v;render();break;
     case 'syncnow': doSync();break;
+    case 'privlink': {try{const j=await api({a:'privtoken'});if(!j.t)throw new Error('');const l=location.origin+location.pathname+'#join='+btoa(JSON.stringify({u:sync.url,t:j.t}));
+        try{await navigator.clipboard.writeText(l);toast('Skopiowano link dla pracowników')}catch(err){prompt('Skopiuj link dla pracowników:',l)}}
+      catch(err){alert('Nie udało się pobrać linku. Najpierw zaktualizuj kod Google (nowa wersja kod_google.gs).')}break}
     case 'synclink': try{await navigator.clipboard.writeText(syncLink());toast('Skopiowano – wyślij sobie i otwórz na laptopie')}catch(err){prompt('Skopiuj link:',syncLink())}break;
     case 'syncoff': if(!confirm('Rozłączyć to urządzenie od bazy? Dane lokalne zostaną.'))return;sync={url:'',token:'',role:'staff',since:0,last:0,err:'',init:false};LS.set('pz_sync',sync);syncForm=null;render();break;
     case 'syncconnect': {const f=syncForm;const url=f.url.trim(),token=f.token.trim();
@@ -1841,6 +1964,10 @@ document.addEventListener('click',async e=>{
       if(ok&&ck.graf){applySwapTo(graf,x);const g=graf[x.d1.slice(0,7)];(g.changes=g.changes||[]).push({at:Date.now(),txt:swTxt(x)});if(x.d2&&x.d2.slice(0,7)!==x.d1.slice(0,7)){const g2=graf[x.d2.slice(0,7)];(g2.changes=g2.changes||[]).push({at:Date.now(),txt:swTxt(x)})}saveGraf();x.applied=true}
       saveSwaps();toast(ok?(x.applied?'Zatwierdzono – grafik zaktualizowany':'Zatwierdzono'):'Odrzucono');render();break}
     case 'sumw': {const base=sumWeek||weekKey(todayStr()),x=new Date(base+'T12:00');x.setDate(x.getDate()+(+b.dataset.v));sumWeek=dstr(x);render();break}
+    case 'repm': {const now=new Date(),mk=repMonth||(now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'));const d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);repMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
+    case 'repshare': {const now=new Date();shareText(monthText(repMonth||(now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')),repNamed));break}
+    case 'repcopy': {const now=new Date();try{await navigator.clipboard.writeText(monthText(repMonth||(now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')),repNamed));toast('Skopiowano')}catch(err){toast('Nie udało się skopiować')}break}
+    case 'repprint': window.print();break;
     case 'sumshare': shareText(sumText(sumWeek||weekKey(todayStr())));break;
     case 'sumcopy': try{await navigator.clipboard.writeText(sumText(sumWeek||weekKey(todayStr())));toast('Skopiowano')}catch(err){toast('Nie udało się skopiować')}break;
     case 'caddwaste': cfgEdit.waste.push({id:uid(),name:'',goal:''});render();break;
@@ -1942,6 +2069,19 @@ document.addEventListener('click',async e=>{
     case 'pickself': pickSelf(b.dataset.v);render();break;
     case 'manualpeople': draft.manualPeople=true;draft.autoPeople=false;saveDraft();render();break;
     case 'autopeople': e.preventDefault();draft.manualPeople=false;saveDraft();render();break;
+    case 'resetopen': if(!mgrOpen())return;cfgEdit=null;go('reset');break;
+    case 'resetgo': {
+      if(!mgrOpen())return;const S=resetSel;if(!Object.values(S).some(Boolean)){toast('Nic nie zaznaczono');return}
+      if(!confirm('Usunąć zaznaczone dane na WSZYSTKICH urządzeniach?\n\nTego nie da się cofnąć.'))return;
+      if(S.hist){hist=[];LS.set('pz_hist',hist);acks={};LS.set('pz_ack',acks);if(draft){draft=null;localStorage.removeItem('pz_draft')}}
+      if(S.audits){audits={};LS.set('pz_audit',audits)}
+      if(S.tasks){tst={last:{},assign:{},pending:{}};saveTst()}
+      if(S.exps){exps=[];saveExps()}
+      if(S.swaps){swaps=[];saveSwaps()}
+      if(S.sched){sched={};LS.set('pz_sched',sched)}
+      toast('Wyczyszczono – zmiana trafi na pozostałe urządzenia');go('home');break}
+    case 'setme': me=b.dataset.v;LS.set('pz_me',me);schBy=me;grMine=me;swDraft=null;render();break;
+    case 'privwho': if(confirm('Zmienić osobę na tym telefonie?')){me='';LS.set('pz_me','');schBy='';grMine='';swDraft=null;render()}break;
     case 'funnext': if(draft){draft.fun=nextFun();saveDraft()}render();break;
     case 'funhide': if(draft){draft.funHide=true;saveDraft()}render();break;
     case 'cfun': cfgEdit.fun=cfgEdit.fun===false;render();break;
@@ -2074,6 +2214,8 @@ document.addEventListener('input',e=>{
 });
 
 document.addEventListener('change',e=>{
+  if(e.target.dataset&&e.target.dataset.repnamed){repNamed=e.target.checked;render();return}
+  if(e.target.dataset&&e.target.dataset.reset){resetSel[e.target.dataset.reset]=e.target.checked;return}
   const t=e.target,ds=t.dataset;
   if(route.name==='set'&&ds.it!==undefined&&ds.f==='type'){render();return}
   if(ds.expby){expBy=t.value;expEdit=null;expKeep=null;render();return}
@@ -2139,6 +2281,7 @@ const COLKEY={acks:'pz_ack',cfg:'pz_cfg',hist:'pz_hist',exps:'pz_exp',swaps:'pz_
 function colVal(c){return {acks,cfg,hist,exps,swaps,graf,sched,audits,tst}[c]}
 function flushScan(){if(!syncOn()||!sync.init){scanQ.clear();return}scanQ.forEach(c=>scan(c));scanQ.clear()}
 function scan(col){
+  if(sync.role==='priv'&&col!=='swaps'&&col!=='sched')return;/* prywatny telefon wysyła tylko zamiany i propozycje */
   const seen=new Set(),now=Date.now();let ch=false;
   for(const [id,d] of recs(col)){const k=col+'|'+id;seen.add(k);if(col==='cfg'&&!(d&&d.staff&&d.staff.length))continue;/* puste ustawienia nigdy nie idą do bazy */const h=hashStr(JSON.stringify(d));if(!meta[k]||meta[k].h!==h){meta[k]={h,u:now};dirty[k]=now;ch=true}}
   for(const k in meta)if(k.startsWith(col+'|')&&!seen.has(k)&&!meta[k].del){meta[k]={h:'del',u:now,del:1};dirty[k]=now;ch=true}
@@ -2149,7 +2292,7 @@ function syncSoon(ms){if(!syncOn())return;clearTimeout(syncT);syncT=setTimeout((
 function applyRec(col,id,data){
   const arr=(a)=>{const i=a.findIndex(r=>r.id===id);if(data==null){if(i>=0)a.splice(i,1)}else if(i>=0)a[i]=data;else a.push(data)};
   switch(col){
-    case 'cfg':if(data)cfg=data;break;
+    case 'cfg':if(data)cfg=sync.role==='priv'?Object.assign(cfg,data):data;break;
     case 'acks':if(data)acks[id]=data;else delete acks[id];break;
     case 'tst':if(data)tst=data;break;
     case 'hist':arr(hist);break;
@@ -2192,7 +2335,8 @@ async function doSync(){
   try{
     if(!sync.init){
       const j=await api({a:'pull',since:0});
-      if(sync.role==='manager'){
+      if(sync.role==='priv'){applyRemote(j.items,true)}
+      else if(sync.role==='manager'){
         if(!j.items.length)throw new Error('Baza jest pusta – najpierw połącz telefon służbowy');
         applyRemote(j.items,true);
       } else {
@@ -2219,6 +2363,7 @@ async function doSync(){
       localStorage.setItem('pz_dirty',JSON.stringify(dirty));
     }
     let n=0;
+    if(sync.role==='priv'){phq=[];LS.set('pz_phq',phq)}
     while(phq.length&&n<8){const id=phq[0];const b=await phGetLocal(id);if(b)await api({a:'photo',id,b64:await blobToB64(b)});phq.shift();LS.set('pz_phq',phq);n++}
     const j=await api({a:'pull',since:sync.since});
     const t=applyRemote(j.items,false);sync.since=j.now-2000;
@@ -2239,10 +2384,11 @@ function syncCardHTML(){
   if(!syncForm)syncForm={url:sync.url||'',token:sync.token||'',role:sync.role||'staff'};
   const f=syncForm;
   if(syncOn())return '<div class="card"><h2>☁️ Synchronizacja (Google)</h2><div class="pi" id="syncst">'+syncLine()+'</div>'+
-    '<div class="mut small">To urządzenie: <b>'+(sync.role==='manager'?'💻 kierownik (laptop / Twój telefon)':'📱 telefon służbowy')+'</b></div>'+
+    '<div class="mut small">To urządzenie: <b>'+(sync.role==='manager'?'💻 kierownik (laptop / Twój telefon)':sync.role==='priv'?'🙋 prywatny telefon pracownika':'📱 telefon służbowy')+'</b></div>'+
     '<button class="btn sm" data-act="syncnow">🔄 Synchronizuj teraz</button>'+
-    '<button class="btn ghost sm" data-act="synclink">📋 Kopiuj link dla laptopa / Twojego telefonu</button>'+
-    '<div class="mut small" style="margin-top:6px">Link zawiera klucz dostępu – wyślij go tylko sobie.</div>'+
+    (sync.role==='priv'?'':'<button class="btn ghost sm" data-act="synclink">📋 Kopiuj link dla laptopa / Twojego telefonu</button>'+
+    '<div class="mut small" style="margin-top:6px">Link zawiera klucz dostępu – wyślij go tylko sobie.</div>')+
+    (sync.role==='manager'?'<button class="btn ghost sm" data-act="privlink">📱 Kopiuj link dla pracowników (prywatne telefony)</button><div class="mut small" style="margin-top:6px">Ten link możesz wysłać na grupę pracowników. Daje dostęp tylko do grafiku, zamian i propozycji – bez raportów, zdjęć i ustawień.</div>':'')+
     '<button class="btn red sm" data-act="syncoff">Rozłącz to urządzenie</button></div>';
   return '<div class="card"><h2>☁️ Synchronizacja (Google)</h2>'+
     '<label class="fld">🔗 Masz link połączenia (…#sync=…)? Wklej go tutaj<input data-syncf="link" autocomplete="off" placeholder="https://…netlify.app/#sync=…"></label>'+
@@ -2257,6 +2403,13 @@ setInterval(()=>{if(document.visibilityState==='visible')doSync()},60000);
 window.addEventListener('online',()=>syncSoon(500));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncSoon(500)});
 (function(){
+  if(location.hash.startsWith('#join=')){
+    try{const o=JSON.parse(atob(location.hash.slice(6)));
+      if(o.u&&o.t&&sync.url===o.u&&sync.token===o.t){}
+      else if(syncOn()&&sync.role!=='priv'){setTimeout(()=>toast('To urządzenie jest już połączone jako '+(sync.role==='manager'?'kierownik':'telefon służbowy')+' – link pracownika pominięty'),400)}
+      else if(o.u&&o.t&&confirm('Połączyć ten telefon jako PRYWATNY telefon pracownika?\n\nZobaczysz grafik, zamiany zmian i propozycje grafiku.')){sync={url:o.u,token:o.t,role:'priv',since:0,last:0,err:'',init:false};meta={};dirty={};phq=[];LS.set('pz_sync',sync);localStorage.setItem('pz_meta','{}');localStorage.setItem('pz_dirty','{}');LS.set('pz_phq',[]);setTimeout(()=>{toast('Łączę…');doSync()},300)}
+    }catch(e){toast('Nieprawidłowy link')}
+  }
   if(location.hash.startsWith('#sync=')){
     try{const o=JSON.parse(atob(location.hash.slice(6)));
       if(o.u&&o.t&&sync.url===o.u&&sync.token===o.t){/* już połączone – zostaw adres, żeby ikona na ekranie iPhone'a też się łączyła */}
