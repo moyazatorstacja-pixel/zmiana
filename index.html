@@ -416,13 +416,13 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='2.5.2',APP_DATE='22.12.2026';
+const APP_VER='2.7',APP_DATE='22.12.2026';
 const KEEP_PHOTOS_DAYS=45, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
 
 /* ===== pamięć ===== */
-const SYNC_MAP={pz_kudos:'kudos',pz_ack:'acks',pz_cfg:'cfg',pz_hist:'hist',pz_exp:'exps',pz_swaps:'swaps',pz_graf:'graf',pz_sched:'sched',pz_audit:'audits',pz_tstate:'tst'};
+const SYNC_MAP={pz_orders:'orders',pz_devs:'devs',pz_kudos:'kudos',pz_ack:'acks',pz_cfg:'cfg',pz_hist:'hist',pz_exp:'exps',pz_swaps:'swaps',pz_graf:'graf',pz_sched:'sched',pz_audit:'audits',pz_tstate:'tst'};
 const scanQ=new Set();let applying=false;
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
@@ -538,8 +538,23 @@ function grParse(txt,v){
   return{rows,names};
 }
 let swaps=LS.get('pz_swaps',[]);
+let devs=LS.get('pz_devs',{});
+/* meldunek prywatnego telefonu: kto ma aplikację (imię, kiedy ostatnio, wersja) – widzi tylko kierownik */
+function devPing(){
+  if(typeof sync==='undefined'||sync.role!=='priv'||!me||!syncOn())return;
+  let id=localStorage.getItem('pz_devid');if(!id){id='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);localStorage.setItem('pz_devid',id)}
+  const ua=navigator.userAgent,os=/iPhone|iPad/i.test(ua)?'iPhone':/Android/i.test(ua)?'Android':'inny',st=window.matchMedia&&matchMedia('(display-mode: standalone)').matches||navigator.standalone?1:0;
+  const cur=devs[id],day=todayStr();
+  if(cur&&cur.name===me&&cur.ver===APP_VER&&cur.dep===!!sync.dep&&cur.day===day&&cur.icon===st)return;
+  for(const k in devs)if(k!==id)delete devs[k];
+  devs[id]={name:me,dep:!!sync.dep,ver:APP_VER,os,icon:st,day,seen:Date.now()};LS.set('pz_devs',devs);
+}
 let kudos=LS.get('pz_kudos',{});const saveKudos=()=>LS.set('pz_kudos',kudos);
 const saveSwaps=()=>LS.set('pz_swaps',swaps);
+/* polecenia na zmianę (od kierownika / zastępcy) – poza losowanymi zadaniami */
+let orders=LS.get('pz_orders',[]);const saveOrders=()=>LS.set('pz_orders',orders);
+const SH_TXT={any:'obie zmiany',D:'☀️ dzień',N:'🌙 noc'};
+function ordersFor(sk){if(!sk)return[];const ds=keyDate(sk),sh=keySh(sk);return orders.filter(o=>o&&!o.done&&!o.cancel&&o.from<=ds&&(o.shift==='any'||o.shift===sh)).sort((a,b)=>a.at-b.at)}
 let swDraft=null,pendingRef=null,sumWeek=null;
 const swTxt=x=>x.type==='give'?x.from+' oddaje zmianę '+shiftName(x.s1).split(' ')[0]+' '+fmtD(x.d1)+' → przejmuje '+x.to:x.from+' ('+shiftName(x.s1).split(' ')[0]+' '+fmtD(x.d1)+') ⇄ '+x.to+' ('+shiftName(x.s2).split(' ')[0]+' '+fmtD(x.d2)+')';
 const swStatus=x=>x.mgr?(x.mgr.ok?'✅ zatwierdzona'+(x.applied?' · grafik zaktualizowany':''):'❌ odrzucona')+(x.mgr.note?' – '+x.mgr.note:''):x.bOk===false?'❌ '+x.to+' odmówił/a':'⏳ czeka na kierownika';
@@ -796,6 +811,8 @@ function reportText(r){
     const wt=r.goals.filter(g=>g.target);
     if(wt.length&&r.done){const ms=monthSales(monthKey(r.done),r.done);L.push('📈 Cel miesiąca: '+wt.map(g=>g.name+' '+(ms[g.id]||0)+'/'+g.target+' ('+Math.round((ms[g.id]||0)/g.target*100)+'%)').join(' · '))}
   }
+  if((r.ordPlan||[]).length){L.push('');L.push('📌 *Polecenia na zmianę:* '+r.ordPlan.join(' · '))}
+  if((r.ordDone||[]).length){L.push('');L.push('📌 *POLECENIA*');r.ordDone.forEach(x=>L.push('• '+x.t+': '+(x.ok?'✅ zrobione':'❌ NIE – '+x.note)))}
   if((r.taskPlan||[]).length){L.push('');L.push('🎯 *Zadania specjalne na zmianę:* '+r.taskPlan.join(' · '))}
   if((r.taskDone||[]).length){L.push('');L.push('🎯 *ZADANIA SPECJALNE*');r.taskDone.forEach(x=>L.push('• '+x.t+(x.carry?' (zaległe)':'')+': '+(x.ok?'✅ wykonane'+((x.photos||[]).length?' 📷':''):'❌ NIE – '+x.note)))}
   if((r.expDone||[]).length){L.push('');L.push('📅 *KRÓTKIE TERMINY*');r.expDone.forEach(e=>L.push('• '+e.name+' ('+e.idx+') ×'+e.qty+' – termin '+fmtD(e.date)+': '+(e.how==='zdjete'?'zdjęte z półki':'brak na półce')))}
@@ -886,6 +903,7 @@ function privHomeHTML(){
     h+='<div class="sgrp">🧑‍💼 Dla zastępcy</div><div class="tg">'+
       tileHTML('dhist','📋','c1','Checklisty zmian',pr?{t:pr+' z uwagami (24 h)',r:1}:lat.length?'Ostatnie 24 h: '+lat.length:'Podgląd list')+
       tileHTML('swapmgr','✅','c2','Zatwierdzanie zamian',nsw?{t:nsw+' do decyzji',r:1}:'Brak nowych',nsw||'')+
+      tileHTML('orders','📌','c6','Polecenia na zmianę',(()=>{const n=orders.filter(o=>o&&!o.done&&!o.cancel).length;return n?n+' do zrobienia':'Dodaj zadanie na dziś'})())+
       tileHTML('taskmgr','💪','c3','Zadania specjalne',(cfg.tasks||[]).length+' '+plural((cfg.tasks||[]).length,'zadanie','zadania','zadań'))+
       tileHTML('expmgr','🏷️','c4','Krótkie terminy · lista',d?{t:d+' do zdjęcia',r:1}:u+' na liście')+
       tileHTML('exp','➕','c5','Zgłoś krótki termin','Dodaj produkt')+'</div>';}
@@ -916,6 +934,7 @@ function homeHTML(){
   }
   {const t=todayStr(),dD=crewOf(t,'D',true),nN=crewOf(t,'N',true);
    if(dD||nN)h+='<button class="crew" data-act="graf"><span class="t">Dziś na zmianie</span><span class="r"><em>☀️ dzień</em><b>'+esc((dD||[]).join(', ')||'—')+'</b></span><span class="r"><em>🌙 noc</em><b>'+esc((nN||[]).join(', ')||'—')+'</b></span></button>';}
+  {const L=ordersFor(shiftKeyAt(Date.now()));if(L.length)h+='<div class="card warn" style="border-left:6px solid #7c5cff"><h2>📌 Polecenia na tę zmianę</h2>'+L.map(o=>'<div class="pi">• '+esc(o.txt)+' <span class="mut small">– '+esc(o.by||'kierownik')+'</span></div>').join('')+'</div>';}
   {const as=tst.assign[shiftKeyAt(Date.now())];if(as&&as.ids.filter(taskById).length)h+='<div class="card"><h2>🎯 Zadania tej zmiany</h2>'+as.ids.filter(taskById).map(id=>'<div class="pi">'+(tst.pending[id]?'• ':'✅ ')+esc(taskById(id).t)+'</div>').join('')+'</div>';}
   const cm=todayStr().slice(0,7),nmk=skey(nextMonth()),pub=(graf[cm]&&graf[cm].pub)||(graf[nmk]&&graf[nmk].pub);
   const nb=swaps.filter(x=>x.bOk!==false&&!x.mgr).length,due=dueExps().length,soon=exps.filter(e=>!e.done&&e.date>todayStr()).length;
@@ -1039,7 +1058,7 @@ function formHTML(){
         pr.map(x=>'<div class="pi">❗ '+esc(x)+'</div>').join('')+inf.map(x=>'<div class="pi">'+esc(x)+'</div>').join('')+(!pr.length&&!inf.length?'<div class="pi okc">Bez uwag</div>':'')+'</div>';
     }
   }
-  if(d.kind!=='audit')h+=dueCard(d)+taskCard(d);
+  if(d.kind!=='audit')h+=ordCard(d)+dueCard(d)+taskCard(d);
   for(const s of d.sections)h+=sectionHTML(d,s);
   if(d.kind==='end'){
     if(d.goals.length){
@@ -1106,6 +1125,7 @@ function detailHTML(r){
     sg.rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td><b>'+x.sold+'</b></td><td>'+(x.target||'–')+'</td><td>'+(x.pct==null?'–':x.pct<80?'<b class="r">'+x.pct+'%</b>':x.pct+'%')+'</td></tr>').join('')+'</table></div>'+
     (sg.avg!=null?'<div style="margin-top:8px"><b>Wykonanie celu zmiany: '+sg.avg+'%</b></div>':'')+((r.salesPhotos||[]).length?'<div class="lab">📷 Raport z kasy</div>'+photosHTML(r.salesPhotos,'',false):'')+'</div>';
   if(r.kind==='end'&&(r.wasteItems||[]).length){const ws=r.wasteItems.filter(w=>+(r.waste||{})[w.id]>0);h+='<div class="card"><h2>🗑️ Straty gastro</h2>'+(ws.length?ws.map(w=>'<div class="ctl">'+esc(w.name)+': <b>'+r.waste[w.id]+' szt.</b></div>').join(''):'<div class="mut small">Brak strat.</div>')+'</div>'}
+  if((r.ordDone||[]).length)h+='<div class="card"><h2>📌 Polecenia</h2>'+r.ordDone.map(x=>'<div class="pi">'+(x.ok?'✅ ':'❌ ')+esc(x.t)+' <span class="mut small">– '+esc(x.by||'')+'</span>'+(x.ok?'':'<br><span class="small" style="color:var(--bad)">'+esc(x.note||'')+'</span>')+'</div>').join('')+'</div>';
   if((r.taskDone||[]).length)h+='<div class="card"><h2>🎯 Zadania specjalne</h2>'+r.taskDone.map(x=>'<div class="ir"><span class="s '+(x.ok?'ok':'bad')+'">'+(x.ok?'✓':'!')+'</span><div class="b">'+esc(x.t)+(x.carry?' <span class="mut small">(zaległe)</span>':'')+(x.ok?'':'<div class="n">💬 '+esc(x.note||'')+'</div>')+((x.photos||[]).length?photosHTML(x.photos,'',false):'')+'</div></div>').join('')+'</div>';
   if((r.expDone||[]).length)h+='<div class="card"><h2>📅 Krótkie terminy</h2>'+r.expDone.map(e=>'<div class="ctl">'+esc(e.name)+' ('+esc(e.idx)+') ×'+e.qty+' · '+fmtD(e.date)+': <b>'+(e.how==='zdjete'?'zdjęte z półki':'brak na półce')+'</b></div>').join('')+'</div>';
   {const info=[];
@@ -1229,6 +1249,26 @@ function expHTML(){
        '<div class="grid2" style="margin:0"><button class="btn" style="margin:0" data-act="expadd">＋ Dodaj</button><button class="btn ghost" style="margin:0" data-act="expclear">🧹 Nowy produkt</button></div>'+
        '<div class="mut small" style="margin-top:6px">Jeden indeks może mieć kilka dat – każdą datę dodaj osobno. Ten sam indeks z tą samą datą = sztuki dodadzą się do istniejącego wpisu.</div>')+'</div>';
   return h+listCard;
+}
+function ordCard(d){
+  const L=ordersFor(d.shiftKey);if(!L.length)return'';
+  if(d.kind==='start')return '<div class="card warn" style="border-left:6px solid #7c5cff"><h2>📌 Polecenia na tę zmianę</h2><div class="mut small">Dodatkowo do zrobienia – potwierdzicie przy zdaniu zmiany.</div>'+
+    L.map(o=>'<div class="pi"><b>'+esc(o.txt)+'</b><br><span class="mut small">od: '+esc(o.by||'kierownik')+(o.nok&&o.nok.length?' · wcześniej niewykonane: '+esc(o.nok[o.nok.length-1].note||''):'')+'</span></div>').join('')+'</div>';
+  const a=d.ordAct||{};
+  return '<div class="card warn" id="orders" style="border-left:6px solid #7c5cff"><h2>📌 Polecenia na zmianę<span class="cnt">'+L.filter(o=>a[o.id]).length+'/'+L.length+'</span></h2>'+
+    L.map(o=>{const x=a[o.id];return '<div class="pi"><b>'+esc(o.txt)+'</b><br><span class="mut small">od: '+esc(o.by||'kierownik')+'</span>'+
+      '<div class="chips" style="margin-top:8px"><button class="chip'+(x&&x.ok?' on':'')+'" data-act="ordok" data-id="'+o.id+'">✅ Zrobione</button><button class="chip'+(x&&!x.ok?' on':'')+'" data-act="ordnok" data-id="'+o.id+'">❌ Nie zrobione</button></div>'+
+      (x&&!x.ok?'<textarea data-ordnote="'+o.id+'" rows="2" placeholder="Co przeszkodziło?" style="margin-top:6px">'+esc(x.note||'')+'</textarea>':'')+'</div>'}).join('')+'</div>';
+}
+function ordersHTML(){
+  const t=todayStr(),act=orders.filter(o=>o&&!o.done&&!o.cancel).sort((a,b)=>a.from<b.from?-1:1),done=orders.filter(o=>o&&o.done&&Date.now()-o.done.at<14*864e5).sort((a,b)=>b.done.at-a.done.at);
+  const sk=shiftKeyAt(Date.now());
+  return '<div class="card"><h2>📌 Nowe polecenie</h2><div class="mut small">Dodatkowe zadanie poza losowanymi. Zmiana zobaczy je na telefonie służbowym (przy przyjęciu i na ekranie głównym) i potwierdzi przy zdaniu zmiany. Niewykonane przechodzi na kolejną zmianę.</div>'+
+    '<textarea id="o-txt" rows="3" placeholder="Np. Przyjąć dostawę napojów i ułożyć w chłodni, umyć witrynę z ciastkami" style="margin-top:8px"></textarea>'+
+    '<div class="grid2" style="margin:8px 0 0"><label class="fld">Od dnia<input id="o-date" type="date" value="'+t+'" min="'+t+'"></label><label class="fld">Zmiana<select id="o-sh"><option value="any">Obie zmiany</option><option value="D"'+(keySh(sk)==='N'?'':'')+'>☀️ Dzień</option><option value="N">🌙 Noc</option></select></label></div>'+
+    '<button class="btn" data-act="ordadd">➕ Dodaj polecenie</button></div>'+
+    '<div class="card"><h2>⏳ Do zrobienia<span class="cnt">'+act.length+'</span></h2>'+(act.length?act.map(o=>'<div class="row"><div class="lbl"><b>'+esc(o.txt)+'</b><br><span class="mut small">od '+fmtD(o.from)+' · '+SH_TXT[o.shift]+' · dodał/a '+esc(o.by||'')+(o.from>t?' · <b>zaplanowane</b>':'')+'</span>'+((o.nok||[]).length?'<br><span class="small" style="color:#b77900">❌ '+o.nok.map(n=>fmt(n.at)+' ('+esc(n.by||'')+'): '+esc(n.note||'')).join('<br>❌ ')+'</span>':'')+'</div><button class="xb" data-act="orddel" data-id="'+o.id+'" aria-label="Usuń">✕</button></div>').join(''):'<div class="mut small">Brak.</div>')+'</div>'+
+    '<div class="card"><h2>✅ Zrobione – 14 dni<span class="cnt">'+done.length+'</span></h2>'+(done.length?done.map(o=>'<div class="pi">'+esc(o.txt)+'<br><span class="mut small">'+fmt(o.done.at)+' · '+esc(o.done.by||'')+'</span></div>').join(''):'<div class="mut small">Brak.</div>')+'</div>';
 }
 function taskCard(d){
   if(!(cfg.tasks||[]).length||!d.shiftKey)return'';
@@ -1567,6 +1607,7 @@ function repIssues(r){
   const mv=moveInfo(r);if(mv)mv.flags.forEach(f=>add(2,f.s));
   if((r.offSched||[]).length)add(2,'📅 Poza grafikiem: '+r.offSched.join(', '));
   if(r.drawOverride)add(2,'🎲 Wypełnił(a) '+(r.filler||'—')+' zamiast wylosowanej osoby: '+r.drawn);
+  {const on=(r.ordDone||[]).filter(x=>!x.ok);if(on.length)add(2,'📌 Niewykonane polecenia: '+on.map(x=>x.t).join(', '));}
   const tn=(r.taskDone||[]).filter(x=>!x.ok);if(tn.length)add(2,'🎯 Niewykonane zadania: '+tn.map(x=>x.t).join(', '));
   if(r.kind==='start'&&!r.prevEndId&&!r.abandoned)add(2,'📋 Poprzednia zmiana'+((r.prevPeople||[]).length?' ('+r.prevPeople.join(', ')+')':'')+' nie wypełniła zdania zmiany');
   if(r.lateFinish)add(3,'⏰ Zakończona po czasie ('+hm(r.done)+')');
@@ -1622,6 +1663,7 @@ function dDetailHTML(r){
   if(T.length)h+='<div class="card"><h2>📝 Od zmiany</h2>'+T.map(([l,t])=>'<div class="pi"><span class="mut small">'+l+'</span><br><span style="white-space:pre-wrap">'+esc(t)+'</span></div>').join('')+'</div>';
   if(r.kind==='end'&&(r.goals||[]).length){const sg=shiftGoals(r);h+='<div class="card"><h2>🎯 Sprzedaż zmiany</h2>'+sg.rows.map(x=>'<div class="row"><div class="lbl">'+esc(x.name)+(x.target?'<br><span class="mut small">cel '+x.target+'</span>':'')+'</div><b>'+x.sold+' szt.'+(x.pct!=null?' · '+x.pct+'%':'')+'</b></div>').join('')+'</div>'}
   if((r.wasteItems||[]).length){const w=r.wasteItems.filter(x=>+((r.waste||{})[x.id])>0);if(w.length)h+='<div class="card"><h2>🗑️ Straty</h2>'+w.map(x=>'<div class="row"><div class="lbl">'+esc(x.name)+'</div><b>'+r.waste[x.id]+' szt.</b></div>').join('')+'</div>'}
+  if((r.ordDone||[]).length)h+='<div class="card"><h2>📌 Polecenia</h2>'+r.ordDone.map(x=>'<div class="pi">'+(x.ok?'✅ ':'❌ ')+esc(x.t)+(x.ok?'':'<br><span class="mut small">'+esc(x.note||'')+'</span>')+'</div>').join('')+'</div>';
   if((r.taskDone||[]).length)h+='<div class="card"><h2>💪 Zadania specjalne</h2>'+r.taskDone.map(x=>'<div class="pi">'+(x.ok?'✅ ':'❌ ')+esc(x.t)+(x.ok?'':'<br><span class="mut small">'+esc(x.note||'')+'</span>')+'</div>').join('')+'</div>';
   return h+pdfBtn();
 }
@@ -1633,6 +1675,17 @@ function dTasksHTML(){
       '<select data-task="'+i+'" data-f="shift">'+[['any','Dowolna zmiana'],['N','Tylko noc'],['D','Tylko dzień']].map(([v,l])=>'<option value="'+v+'"'+(t.shift===v?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'+
       '<label class="chk" style="margin-top:6px"><input type="checkbox" data-task="'+i+'" data-f="photo"'+(t.photo?' checked':'')+'> wymagane zdjęcie</label></div>').join('')+
     '<button class="btn ghost sm" data-act="caddtask">＋ Dodaj zadanie</button></div>';
+}
+/* ===== kto ma aplikację ===== */
+function devsHTML(){
+  const by={};Object.values(devs).forEach(d=>{if(!d||!d.name)return;if(!by[d.name]||by[d.name].seen<d.seen)by[d.name]=d});
+  const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<60?(m<2?'przed chwilą':m+' min temu'):m<1440?Math.round(m/60)+' h temu':Math.round(m/1440)+' '+plural(Math.round(m/1440),'dzień','dni','dni')+' temu'};
+  const has=cfg.staff.filter(n=>by[n]),no=cfg.staff.filter(n=>!by[n]);
+  let h='<div class="card"><h2>📱 Aplikacja u pracowników</h2><div class="mut small">Prywatne telefony połączone linkiem pracowniczym lub linkiem zastępcy. Telefon melduje się przy każdym otwarciu aplikacji (raz dziennie).</div>'+
+    '<div class="score" style="font-size:40px;margin:10px 0 0">'+has.length+' / '+cfg.staff.length+'</div><div class="mut small" style="text-align:center">pracowników ma aplikację</div></div>';
+  h+='<div class="card"><h2>✅ Mają aplikację<span class="cnt">'+has.length+'</span></h2>'+(has.length?has.map(n=>{const d=by[n];return '<div class="pi"><b>'+esc(n)+'</b>'+(d.dep?' <span class="bd">🧑‍💼 zastępca</span>':'')+'<br><span class="mut small">ostatnio: '+ago(d.seen)+' · '+esc(d.os||'')+' · wersja '+esc(d.ver||'?')+(d.icon?' · ikona na ekranie ✓':' · <b>bez ikony na ekranie</b>')+(d.ver!==APP_VER?' · <span style="color:#b77900">stara wersja</span>':'')+'</span></div>'}).join(''):'<div class="mut small">Jeszcze nikt.</div>')+'</div>';
+  h+='<div class="card"><h2>❌ Nie mają aplikacji<span class="cnt">'+no.length+'</span></h2>'+(no.length?no.map(n=>'<div class="pi">'+esc(n)+'</div>').join('')+'<div class="mut small" style="margin-top:8px">Wyślij im link: Ustawienia → ☁️ Synchronizacja → „📱 Kopiuj link dla pracowników”. Osoby, które połączyły się przed tą wersją, pojawią się tu po najbliższym otwarciu aplikacji.</div>':'<div class="mut small">Wszyscy mają aplikację 🎉</div>')+'</div>';
+  return h;
 }
 /* ===== realizacja celów sprzedaży ===== */
 let salesMk=null;
@@ -1871,6 +1924,8 @@ function panelHTML(){
       tileHTML('summary','📈','c4','Podsumowanie tygodnia','Gotowe do wysłania')+
       tileHTML('month','🗂️','c5','Raport miesięczny','Dla kierownika regionu')+
       tileHTML('practice','🧪','c6','Checklista próbna','Nie zapisuje się w raportach')+
+      tileHTML('orders','📌','c6','Polecenia na zmianę',(()=>{const n=orders.filter(o=>o&&!o.done&&!o.cancel).length;return n?n+' do zrobienia':'Dodaj zadanie na dziś'})())+
+      tileHTML('devs','📱','c3','Aplikacja u pracowników',(()=>{const nm=new Set(Object.values(devs).map(d=>d&&d.name));const n=cfg.staff.filter(x=>nm.has(x)).length;return n+' z '+cfg.staff.length+' ma aplikację'})())+
       tileHTML('salesmgr','🎯','c2','Realizacja celów',(()=>{const R=salesReal(todayStr().slice(0,7)),w=R.rows.filter(x=>x.pctTo!=null);return w.length?'Średnio '+Math.round(w.reduce((a,x)=>a+x.pctTo,0)/w.length)+'% celu do dziś':'Cel dzienny · dzień/noc'})())+
       tileHTML('hoursmgr','⏱️','c5','Godziny z grafiku','Do wypłat · Excel, PDF')+
       tileHTML('kudos','🏆','c4','Wyróżnienia',kudPending().length?{t:'Do zatwierdzenia',r:1}:'Tydzień i miesiąc',kudPending().length||'')+
@@ -1990,11 +2045,11 @@ function setMenuHTML(){
   return (dirty?'<div class="card warn small">✏️ Masz niezapisane zmiany – kliknij <b>💾 Zapisz ustawienia</b> na dole.</div>':'')+
     SET_GROUPS.map(([g,items])=>'<div class="sgrp">'+esc(g)+'</div><div class="card slist">'+items.map(([k,ic,t,sub])=>'<button class="srow" data-act="setsec" data-v="'+k+'"><span class="si">'+ic+'</span><span class="st"><b>'+esc(t)+'</b><span>'+esc(sub(c))+'</span></span><span class="sc">›</span></button>').join('')+'</div>').join('');
 }
-const TYPE_IC={check:'✓',photo:'📷',value:'🔢'};
+const TYPE_IC={check:'✓',photo:'📷',value:'🔢'};/* 📷 = wymagane zdjęcie */
 function listsEdHTML(c){
   const L=c.lists[editTab],cnt=k=>c.lists[k].reduce((a,s)=>a+s.items.length,0);
   let h='<div class="card"><h2>📋 Listy kontrolne</h2><div class="seg">'+[['start','▶ Przyjęcie'],['end','⏹ Zdanie'],['audit','🔍 Audyt']].map(([k,l])=>'<button class="segb'+(editTab===k?' on':'')+'" data-act="ctab" data-v="'+k+'">'+l+' <small>'+cnt(k)+'</small></button>').join('')+'</div>'+
-    '<div class="mut small" style="margin-top:8px">Kliknij sekcję, żeby ją rozwinąć, a punkt – żeby go edytować. <b>✓</b> zaznacz · <b>📷</b> zdjęcie · <b>🔢</b> liczba z normą</div></div>';
+    '<div class="mut small" style="margin-top:8px">Kliknij sekcję, żeby ją rozwinąć, a punkt – żeby go edytować. <b>✓</b> zaznacz · <b>📷</b> wymagane zdjęcie · <b>🔢</b> liczba z normą</div></div>';
   L.forEach((s,si)=>{
     const open=!!edOpen[editTab+si];
     h+='<div class="card esec'+(open?' open':'')+'"><button class="eshd" data-act="esec" data-si="'+si+'"><span class="ei">'+esc(s.icon||'📌')+'</span><b>'+esc(s.t||'Bez nazwy')+'</b><span class="en">'+s.items.length+'</span><span class="sc">'+(open?'▾':'›')+'</span></button>';
@@ -2005,8 +2060,9 @@ function listsEdHTML(c){
         const badges=(it.when==='D'?'<span class="bd">☀️ dzień</span>':it.when==='N'?'<span class="bd">🌙 noc</span>':'')+(it.type==='value'&&rangeTxt(it)?'<span class="bd">'+esc(rangeTxt(it)+' '+(it.unit||''))+'</span>':'')+(it.ref?'<span class="bd">🖼️ wzór</span>':'');
         if(!ed){h+='<button class="eit" data-act="eit" data-id="'+id+'"><span class="ty">'+TYPE_IC[it.type||'check']+'</span><span class="tx">'+(it.t?esc(it.t):'<i class="mut">(pusty punkt)</i>')+(badges?'<br>'+badges:'')+'</span><span class="sc">✏️</span></button>';return}
         h+='<div class="eitx"><label class="fld">Treść punktu<input data-it="'+id+'" data-f="t" value="'+esc(it.t)+'" placeholder="Treść punktu"></label>'+
-          '<div class="grid2" style="margin:0"><label class="fld">Rodzaj<select data-it="'+id+'" data-f="type">'+[['check','✓ Zaznacz'],['photo','📷 Zdjęcie'],['value','🔢 Liczba']].map(([v,l])=>'<option value="'+v+'"'+(it.type===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
+          '<div class="grid2" style="margin:0"><label class="fld">Rodzaj<select data-it="'+id+'" data-f="type">'+[['check','✓ Zaznacz'],['photo','📷 Ze zdjęciem'],['value','🔢 Liczba']].map(([v,l])=>'<option value="'+v+'"'+(it.type===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
           '<label class="fld">Kiedy<select data-it="'+id+'" data-f="when">'+[['both','Obie zmiany'],['D','Tylko dzień'],['N','Tylko noc']].map(([v,l])=>'<option value="'+v+'"'+((it.when||'both')===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label></div>'+
+          (it.type!=='value'?'<label class="chk" style="margin:10px 0 4px;padding:10px 12px;border:1.5px solid '+(it.type==='photo'?'#13355c':'#d7dde6')+';border-radius:12px;background:'+(it.type==='photo'?'#eef3fa':'#fff')+'"><input type="checkbox" data-itph="'+id+'"'+(it.type==='photo'?' checked':'')+'> <span><b>📷 Wymagane zdjęcie</b><br><span class="mut small">Punkt będzie OK dopiero po zrobieniu zdjęcia aparatem</span></span></label>':'')+
           (it.type==='value'?'<div class="ed"><label class="fld" style="flex:1;margin:0">Jedn.<input data-it="'+id+'" data-f="unit" value="'+esc(it.unit)+'" placeholder="°C"></label><label class="fld" style="flex:1;margin:0">Min<input data-it="'+id+'" data-f="min" inputmode="decimal" value="'+esc(it.min)+'"></label><label class="fld" style="flex:1;margin:0">Max<input data-it="'+id+'" data-f="max" inputmode="decimal" value="'+esc(it.max)+'"></label></div>':'')+
           '<div class="ed" style="flex-wrap:wrap">'+(it.ref?'<button class="chip" data-act="ref" data-id="'+it.ref+'">🖼️ zobacz wzór</button><button class="chip" data-act="crefdel" data-id="'+id+'">✕ usuń wzór</button>':'<button class="chip" data-act="cref" data-id="'+id+'">📷 Dodaj zdjęcie-wzór</button>')+'</div>'+
           '<div class="ed" style="margin-top:10px"><button class="xb" data-act="cup" data-id="'+id+'" aria-label="W górę"'+(ii?'':' disabled')+'>↑</button><button class="xb" data-act="cdown" data-id="'+id+'" aria-label="W dół"'+(ii<s.items.length-1?'':' disabled')+'>↓</button><button class="xb" data-act="cdelit" data-id="'+id+'" aria-label="Usuń punkt">🗑</button><button class="btn sm" style="margin:0;flex:1" data-act="eitdone">✔ Gotowe</button></div></div>';
@@ -2022,12 +2078,12 @@ function render(){
   const m=$('main'),bar=$('#bar'),prog=$('.prog');
   if(route.name==='form'&&!draft)route={name:'home'};
   if(route.name==='set'&&!cfgEdit)route={name:'home'};
-  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','month','practice','practicedone','kudos','hoursmgr','salesmgr'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr'].includes(route.name)))route={name:'lock',arg:'panel'};
-  if(sync.role==='priv'&&!['home','graf','swap','sch','myhours','mykudos','guide'].concat(isDep()?['exp','expmgr','swapmgr','taskmgr','dtasks','dhist','ddetail']:[]).includes(route.name))route={name:'home'};
+  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','month','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
+  if(sync.role==='priv'&&!['home','graf','swap','sch','myhours','mykudos','guide'].concat(isDep()?['exp','expmgr','swapmgr','taskmgr','dtasks','dhist','ddetail','orders']:[]).includes(route.name))route={name:'home'};
   if(isDep()&&route.name==='exp'&&!expBy&&me)expBy=me;
   if(['myhours','mykudos'].includes(route.name)&&(sync.role!=='priv'||!me))route={name:'home'};
   if(sync.role==='priv'){if(!schBy&&me)schBy=me;if(!grMine&&me)grMine=me}
-  const titles={dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',hoursmgr:'Godziny z grafiku',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',month:'Raport miesięczny',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',summary:'Podsumowanie tygodnia',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',done:'Zapisano'};
+  const titles={orders:'Polecenia na zmianę',devs:'Aplikacja u pracowników',dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',hoursmgr:'Godziny z grafiku',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',month:'Raport miesięczny',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',summary:'Podsumowanie tygodnia',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',done:'Zapisano'};
   $('#title').textContent=titles[route.name]||'';
   $('#back').style.visibility=route.name==='home'?'hidden':'visible';
   prog.hidden=route.name!=='form';
@@ -2057,6 +2113,8 @@ function render(){
     case 'dhist':m.innerHTML=dHistHTML();break;
     case 'ddetail':{const r=hist.find(x=>x.id===route.arg);if(!r){route={name:'dhist'};return render()}m.innerHTML=pdfHead(KIND[r.kind]+' – '+fmt(r.done))+dDetailHTML(r);break}
     case 'dtasks':if(!cfgEdit){route={name:'taskmgr'};return render()}m.innerHTML=dTasksHTML();bar.innerHTML='<button class="btn" data-act="dtsave">💾 Zapisz zadania</button>';break;
+    case 'devs':m.innerHTML=devsHTML();break;
+    case 'orders':m.innerHTML=ordersHTML();break;
     case 'salesmgr':m.innerHTML=pdfHead('Realizacja celów sprzedaży')+salesMgrHTML();break;
     case 'practicedone':m.innerHTML=pdfHead('Checklista próbna')+practiceDoneHTML();break;
     case 'sch':m.innerHTML=schHTML();break;
@@ -2275,6 +2333,9 @@ function finish(){
       if(!x){toast('Zaznacz jeszcze zadanie: '+taskById(id).t);goTo($('#tasks'));return}
       if(!x.ok&&(!x.note||x.note.trim().length<3)){toast('Dopisz krótko, co przeszkodziło: '+taskById(id).t);goTo($('#tasks'));return}}
   }
+  if(d.kind==='end'){const oa=d.ordAct||{};for(const o of ordersFor(d.shiftKey)){const x=oa[o.id];
+    if(!x){toast('Zaznacz jeszcze polecenie: '+o.txt);goTo($('#orders'));return}
+    if(!x.ok&&(!x.note||x.note.trim().length<3)){toast('Dopisz krótko, co przeszkodziło: '+o.txt);goTo($('#orders'));return}}}
   if(d.kind==='end'&&d.shift==='N'&&auditDue()){toast('Dziś wypada audyt Caffe MOYA ☕ – zróbcie go przed zdaniem zmiany');return}
   if(d.kind==='end'){
     for(const g of d.goals){const n=num(d.sales[g.id]);if(n===null||n<0||Math.round(n)!==n){toast('Wpisz sprzedaż (sztuki): '+g.name);goTo($('#sales'));return}}
@@ -2290,6 +2351,9 @@ function finish(){
   if(d.kind==='end'){const nc=nextCrew(d);if(nc.length)d.nextPeople=nc}
   if(d.ped){d.steps=(d.stepTs||[]).length;d.stepSec=stepsBySection(d);delete d.stepTs}
   if(d.winEnd&&d.done>d.winEnd)d.lateFinish=true;
+  if(d.kind!=='audit'&&d.shiftKey){const L=ordersFor(d.shiftKey);
+    if(d.kind==='start'&&L.length)d.ordPlan=L.map(o=>o.txt);
+    if(d.kind==='end'&&L.length){const oa=d.ordAct||{};d.ordDone=L.map(o=>{const x=oa[o.id]||{};if(x.ok)o.done={at:d.done,by:d.filler,rid:d.id};else(o.nok=o.nok||[]).push({at:d.done,by:d.filler,note:x.note||''});return{id:o.id,t:o.txt,ok:!!x.ok,note:x.note||'',by:o.by}});saveOrders()}}
   if(d.kind==='start'&&d.shiftKey&&(cfg.tasks||[]).length)d.taskPlan=ensureAssign(d.shiftKey).ids.filter(taskById).map(id=>taskById(id).t);
   if(d.kind==='end'&&d.shiftKey&&(cfg.tasks||[]).length){
     const as=ensureAssign(d.shiftKey),ta=d.taskAct||{};
@@ -2347,7 +2411,7 @@ document.addEventListener('click',async e=>{
       if(route.name==='dtasks'){cfgEdit=null;go('taskmgr');break}
       if(route.name==='ddetail'){go('dhist');break}
       if(route.name==='sch'&&schMgr){schMgr=false;schDraft=null;go('schmgr');break}
-      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','month','reset','practice','practicedone','kudos','hoursmgr','salesmgr'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
+      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','month','reset','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
     case 'home': if(route.name==='set'){if(cfgEdit&&JSON.stringify(cfgEdit)!==JSON.stringify(cfgBase)&&confirm('Masz niezapisane zmiany w ustawieniach. Zapisać je?')){saveCfg();break}cfgEdit=null;setSec=null} go('home'); break;
     case 'hist': go(mgrOpen()?'hist':'lock','panel'); break;
     case 'panel': go(mgrOpen()?'panel':'lock','panel'); break;
@@ -2419,6 +2483,12 @@ document.addEventListener('click',async e=>{
     case 'sumcopy': try{await navigator.clipboard.writeText(sumText(sumWeek||weekKey(todayStr())));toast('Skopiowano')}catch(err){toast('Nie udało się skopiować')}break;
     case 'caddwaste': cfgEdit.waste.push({id:uid(),name:'',goal:''});render();break;
     case 'cdelwaste': cfgEdit.waste.splice(+b.dataset.i,1);render();break;
+    case 'ordok': {if(!draft.ordAct)draft.ordAct={};const id=b.dataset.id;if(draft.ordAct[id]&&draft.ordAct[id].ok)delete draft.ordAct[id];else draft.ordAct[id]={ok:true};saveDraft();render();break}
+    case 'ordnok': {if(!draft.ordAct)draft.ordAct={};const id=b.dataset.id;if(draft.ordAct[id]&&!draft.ordAct[id].ok)delete draft.ordAct[id];else draft.ordAct[id]={ok:false,note:''};saveDraft();render();break}
+    case 'orders': if(mgrOpen()||isDep())go('orders');break;
+    case 'ordadd': {const tx=($('#o-txt').value||'').trim(),dt=$('#o-date').value||todayStr(),sh=$('#o-sh').value;if(tx.length<3){toast('Wpisz, co jest do zrobienia');return}
+      orders.push({id:'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),txt:tx,from:dt,shift:sh,by:isDep()?me:'Kierownik',at:Date.now(),done:null});saveOrders();toast('Dodano – zmiana zobaczy polecenie');render();break}
+    case 'orddel': {if(!confirm('Usunąć to polecenie?'))return;orders=orders.filter(o=>o.id!==b.dataset.id);saveOrders();render();break}
     case 'taskok': {const id=b.dataset.id,t=taskById(id);if(!draft.taskAct)draft.taskAct={};const x=draft.taskAct[id];
       if(x&&x.ok){if((x.photos||[]).length&&!confirm('Cofnąć i usunąć zdjęcie?'))return;(x.photos||[]).forEach(phDel);delete draft.taskAct[id];saveDraft();render();return}
       if(t.photo){pending={k:'task:'+id,mode:'task',tapAt:Date.now()};$('#cam').click();return}
@@ -2524,6 +2594,7 @@ document.addEventListener('click',async e=>{
     case 'guide': go('guide');break;
     case 'hoursmgr': if(!mgrOpen())return;hrView=null;go('hoursmgr');break;
     case 'salesmgr': if(!mgrOpen())return;salesMk=null;go('salesmgr');break;
+    case 'devs': if(!mgrOpen())return;go('devs');break;
     case 'salesm': {const mk=salesMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);salesMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
     case 'hrv': if(b.dataset.v){hrView=b.dataset.v;render()}break;
     case 'hrcopy': {const ks=hrMonths(true),k=hrPick(ks);try{await navigator.clipboard.writeText(hoursTSV(k));toast('Skopiowano – wklej w Excelu (Ctrl+V)')}catch(err){prompt('Skopiuj:',hoursTSV(k))}break}
@@ -2559,7 +2630,7 @@ document.addEventListener('click',async e=>{
       if(S.swaps){swaps=[];saveSwaps()}
       if(S.sched){sched={};LS.set('pz_sched',sched)}
       toast('Wyczyszczono – zmiana trafi na pozostałe urządzenia');go('home');break}
-    case 'setme': me=b.dataset.v;LS.set('pz_me',me);schBy=me;grMine=me;swDraft=null;render();break;
+    case 'setme': me=b.dataset.v;LS.set('pz_me',me);schBy=me;grMine=me;swDraft=null;devPing();render();break;
     case 'privwho': if(confirm('Zmienić osobę na tym telefonie?')){me='';LS.set('pz_me','');schBy='';grMine='';swDraft=null;render()}break;
     case 'funnext': if(draft){draft.fun=nextFun();saveDraft()}render();break;
     case 'funhide': if(draft){draft.funHide=true;saveDraft()}render();break;
@@ -2689,6 +2760,7 @@ document.addEventListener('input',e=>{
   if(ds.waste!==undefined&&draft){if(!draft.waste)draft.waste={};draft.waste[ds.waste]=t.value;saveDraftSoon();return}
   if(ds.sw!==undefined&&swDraft){swDraft[ds.sw]=t.value;if(t.tagName==='SELECT')render();return}
   if(ds.schf&&schDraft){schDraft[ds.schf]=t.value;return}
+  if(ds.ordnote&&draft&&draft.ordAct&&draft.ordAct[ds.ordnote]){draft.ordAct[ds.ordnote].note=t.value;saveDraftSoon();return}
   if(ds.tasknote&&draft&&draft.taskAct&&draft.taskAct[ds.tasknote]){draft.taskAct[ds.tasknote].note=t.value;saveDraftSoon();return}
   if(!draft)return;
   if(ds.sale!==undefined){draft.sales[ds.sale]=t.value;saveDraftSoon();return}
@@ -2704,6 +2776,7 @@ document.addEventListener('change',e=>{
   if(e.target.dataset&&e.target.dataset.repnamed){repNamed=e.target.checked;render();return}
   if(e.target.dataset&&e.target.dataset.reset){resetSel[e.target.dataset.reset]=e.target.checked;return}
   const t=e.target,ds=t.dataset;
+  if(route.name==='set'&&ds.itph!==undefined&&cfgEdit){const [si,ii]=ds.itph.split('.').map(Number),it=cfgEdit.lists[editTab][si].items[ii];it.type=t.checked?'photo':'check';render();return}
   if(route.name==='set'&&ds.it!==undefined&&ds.f==='type'){render();return}
   if(route.name==='set'&&(ds.goal!==undefined&&ds.f==='day'||ds.cfg==='goalSplit')){render();return}
   if(ds.expby){expBy=t.value;expEdit=null;expKeep=null;render();return}
@@ -2762,16 +2835,18 @@ function recs(col){switch(col){
   case 'hist':return hist.map(r=>[r.id,r]);
   case 'exps':return exps.map(e=>[e.id,e]);
   case 'swaps':return swaps.map(x=>[x.id,x]);
+  case 'orders':return orders.map(x=>[x.id,x]);
   case 'kudos':return Object.entries(kudos);
+  case 'devs':return Object.entries(devs);
   case 'graf':return Object.entries(graf);
   case 'audits':return Object.entries(audits);
   case 'sched':return Object.entries(sched).flatMap(([m,o])=>Object.entries(o||{}).map(([n,v])=>[m+'|'+n,v]));
 }return[]}
-const COLKEY={kudos:'pz_kudos',acks:'pz_ack',cfg:'pz_cfg',hist:'pz_hist',exps:'pz_exp',swaps:'pz_swaps',graf:'pz_graf',sched:'pz_sched',audits:'pz_audit',tst:'pz_tstate'};
-function colVal(c){return {kudos,acks,cfg,hist,exps,swaps,graf,sched,audits,tst}[c]}
+const COLKEY={orders:'pz_orders',devs:'pz_devs',kudos:'pz_kudos',acks:'pz_ack',cfg:'pz_cfg',hist:'pz_hist',exps:'pz_exp',swaps:'pz_swaps',graf:'pz_graf',sched:'pz_sched',audits:'pz_audit',tst:'pz_tstate'};
+function colVal(c){return {orders,devs,kudos,acks,cfg,hist,exps,swaps,graf,sched,audits,tst}[c]}
 function flushScan(){if(!syncOn()||!sync.init){scanQ.clear();return}scanQ.forEach(c=>scan(c));scanQ.clear()}
 function scan(col){
-  if(sync.role==='priv'&&col!=='swaps'&&col!=='sched'&&!(isDep()&&(col==='exps'||col==='graf'||(col==='cfg'&&localStorage.getItem('pz_deptask')==='1'))))return;/* prywatny telefon wysyła tylko zamiany i propozycje */
+  if(sync.role==='priv'&&col!=='swaps'&&col!=='sched'&&col!=='devs'&&!(isDep()&&(col==='exps'||col==='graf'||col==='orders'||(col==='cfg'&&localStorage.getItem('pz_deptask')==='1'))))return;/* prywatny telefon wysyła tylko zamiany i propozycje */
   const seen=new Set(),now=Date.now();let ch=false;
   for(const [id,d] of recs(col)){const k=col+'|'+id;seen.add(k);if(col==='cfg'&&!(d&&d.staff&&d.staff.length))continue;/* puste ustawienia nigdy nie idą do bazy */const h=hashStr(JSON.stringify(d));if(!meta[k]||meta[k].h!==h){meta[k]={h,u:now};dirty[k]=now;ch=true}}
   for(const k in meta)if(k.startsWith(col+'|')&&!seen.has(k)&&!meta[k].del){meta[k]={h:'del',u:now,del:1};dirty[k]=now;ch=true}
@@ -2789,7 +2864,9 @@ function applyRec(col,id,data){
     case 'hist':arr(hist);break;
     case 'exps':arr(exps);break;
     case 'swaps':arr(swaps);break;
+    case 'orders':arr(orders);break;
     case 'kudos':if(data)kudos[id]=data;else delete kudos[id];break;
+    case 'devs':if(data)devs[id]=data;else delete devs[id];break;
     case 'graf':if(data)graf[id]=data;else delete graf[id];break;
     case 'audits':if(data)audits[id]=data;else delete audits[id];break;
     case 'sched':{const p=id.indexOf('|'),m=id.slice(0,p),n=id.slice(p+1);if(!sched[m])sched[m]={};if(data)sched[m][n]=data;else delete sched[m][n];break}
@@ -2821,6 +2898,7 @@ function blobToB64(b){return new Promise((res,rej)=>{const r=new FileReader();r.
 async function b64ToBlob(b64){return await (await fetch('data:image/jpeg;base64,'+b64)).blob()}
 const safeRender=()=>{if(['form','set','sch','swap','exp','grafmgr'].includes(route.name))needRender=true;else render()};
 async function doSync(){
+  try{devPing()}catch(e){}
   if(!syncOn()||syncing)return;
   if(!navigator.onLine){sync.err='Brak internetu – dane czekają w kolejce';updSync();return}
   syncing=true;updSync();
@@ -2881,7 +2959,7 @@ function syncCardHTML(){
     (sync.role==='priv'?'':'<button class="btn ghost sm" data-act="synclink">📋 Kopiuj link dla laptopa / Twojego telefonu</button>'+
     '<div class="mut small" style="margin-top:6px">Link zawiera klucz dostępu – wyślij go tylko sobie.</div>')+
     (sync.role==='manager'?'<button class="btn ghost sm" data-act="privlink">📱 Kopiuj link dla pracowników (prywatne telefony)</button><div class="mut small" style="margin-top:6px">Ten link możesz wysłać na grupę pracowników. Daje dostęp tylko do grafiku, zamian i propozycji – bez raportów, zdjęć i ustawień.</div>'+
-      '<button class="btn ghost sm" data-act="deplink">🧑‍💼 Kopiuj link dla zastępcy</button><div class="mut small" style="margin-top:6px">Wyślij <b>tylko zastępcy</b>, prywatnie. To samo co link pracowniczy + pełna lista krótkich terminów (oznaczanie, Excel, PDF). Bez raportów, zdjęć i ustawień.</div>':'')+
+      '<button class="btn ghost sm" data-act="deplink">🧑‍💼 Kopiuj link dla zastępcy</button><div class="mut small" style="margin-top:6px">Wyślij <b>tylko zastępcy</b>, prywatnie. To samo co link pracowniczy + krótkie terminy (Excel, PDF), zatwierdzanie zamian, zadania specjalne i podgląd treści checklist – bez danych kontrolnych, zdjęć i ustawień.</div>':'')+
     '<button class="btn red sm" data-act="syncoff">Rozłącz to urządzenie</button></div>';
   return '<div class="card"><h2>☁️ Synchronizacja (Google)</h2>'+
     '<label class="fld">🔗 Masz link połączenia (…#sync=…)? Wklej go tutaj<input data-syncf="link" autocomplete="off" placeholder="https://…netlify.app/#sync=…"></label>'+
