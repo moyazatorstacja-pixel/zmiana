@@ -417,7 +417,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='2.8',APP_DATE='22.12.2026';
+const APP_VER='2.8.1',APP_DATE='22.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -1333,7 +1333,7 @@ function calHTML(v,days,edit,lockFn){
   const n=daysIn(v),off=(new Date(v.y,v.m,1).getDay()+6)%7;
   let h='<div class="cal">'+DOW.map(x=>'<div class="dw">'+x+'</div>').join('');
   for(let i=0;i<off;i++)h+='<div></div>';
-  for(let d=1;d<=n;d++){const c=days[d],st=c?' style="background:'+CODES[c].bg+';border-color:'+CODES[c].fg+';color:'+CODES[c].fg+'"':'';
+  for(let d=1;d<=n;d++){const c=CODES[days[d]]?days[d]:'',st=c?' style="background:'+CODES[c].bg+';border-color:'+CODES[c].fg+';color:'+CODES[c].fg+'"':'';
     const lk=lockFn&&c!=='W'&&c!=='U'?lockFn(d):'';
     h+='<button class="'+(isWe(v,d)?'we':'')+'" data-act="schday" data-d="'+d+'"'+st+(edit?'':' disabled')+'>'+d+(c?'<small>'+CODES[c].l+'</small>':lk?'<small>'+lk+'</small>':'')+'</button>'}
   return h+'</div>';
@@ -1376,7 +1376,7 @@ function schMgrHTML(){
   for(let d=1;d<=n;d++)t+='<th class="'+(isWe(v,d)?'we':'')+'">'+d+'<br><span style="font-weight:400;color:var(--mut)">'+DOW[(new Date(v.y,v.m,d).getDay()+6)%7]+'</span></th>';
   t+='</tr>';
   staff.forEach(x=>{const r=data[x];t+='<tr><td class="n"><button class="chip" style="padding:4px 8px;font-size:12px" data-act="schedit" data-v="'+esc(x)+'">'+esc(x)+(r?'':' ❌')+'</button></td>';
-    for(let d=1;d<=n;d++){const c=r&&r.days[d];t+='<td'+(c?' style="background:'+CODES[c].bg+';color:'+CODES[c].fg+';font-weight:800"':isWe(v,d)?' class="we"':'')+'>'+(c||'')+'</td>'}t+='</tr>'});
+    for(let d=1;d<=n;d++){const c=r&&CODES[r.days[d]]?r.days[d]:'';t+='<td'+(c?' style="background:'+CODES[c].bg+';color:'+CODES[c].fg+';font-weight:800"':isWe(v,d)?' class="we"':'')+'>'+(c||'')+'</td>'}t+='</tr>'});
   t+='<tr><td class="n">Dostępnych</td>';
   for(let d=1;d<=n;d++){const a=staff.length-cnt(d);t+='<td style="font-weight:800;'+(a<need?'background:var(--badbg);color:var(--bad)':'')+'">'+a+'</td>'}
   t+='</tr></table></div>';
@@ -1490,7 +1490,7 @@ function grafHTML(){
 function swapMgrHTML(){
   const pend=swaps.filter(x=>x.bOk!==false&&!x.mgr),other=swaps.filter(x=>!(x.bOk!==false&&!x.mgr)).slice(-30).reverse();
   return '<div class="card warn"><h2>⏳ Do decyzji<span class="cnt">'+pend.length+'</span></h2><div class="mut small">Sprawdź w grafiku odpoczynek 11 h między zmianami (art. 132 KP) i 35 h tygodniowo (art. 133 KP).</div>'+
-    (pend.length?pend.map(x=>{const ck=swapCheck(x);return '<div class="pi"><b>'+esc(swTxt(x))+'</b>'+(ck.w.length?'<div class="small" style="color:var(--bad);margin-top:4px">'+ck.w.map(esc).join('<br>')+'</div>':ck.graf?'<div class="small okc" style="margin-top:4px">✅ Zgodne z grafikiem, odpoczynek OK – grafik zaktualizuje się automatycznie</div>':'')+(x.note?'<br><span class="mut small">'+esc(x.note)+'</span>':'')+'<br><span class="mut small">zgłoszono '+fmt(x.at)+' · zgoda '+esc(x.to)+' '+fmt(x.bAt)+'</span>'+
+    (pend.length?pend.map(x=>{const ck=swapCheck(x);return '<div class="pi"><b>'+esc(swTxt(x))+'</b>'+(ck.w.length?'<div class="small" style="color:var(--bad);margin-top:4px">'+ck.w.map(esc).join('<br>')+'</div>':ck.graf?'<div class="small okc" style="margin-top:4px">✅ Zgodne z grafikiem, odpoczynek OK – grafik zaktualizuje się automatycznie</div>':'')+(x.note?'<br><span class="mut small">'+esc(x.note)+'</span>':'')+'<br><span class="mut small">zgłoszono '+fmt(x.at)+(x.oneSide||!x.bAt?'':' · zgoda '+esc(x.to)+' '+fmt(x.bAt))+'</span>'+
       '<input data-swnote="'+x.id+'" placeholder="Komentarz (opcjonalnie)" style="margin-top:6px"><div class="chips" style="margin-top:6px"><button class="chip" data-act="swm" data-id="'+x.id+'" data-v="1">✅ Zatwierdź</button><button class="chip" data-act="swm" data-id="'+x.id+'" data-v="0">❌ Odrzuć</button></div></div>'}).join(''):'<div class="mut small">Brak.</div>')+'</div>'+
     '<div class="card"><h2>📋 Historia</h2>'+(other.length?other.map(x=>'<div class="pi">'+esc(swTxt(x))+'<br><span class="small">'+esc(swStatus(x))+' · '+fmt(x.at)+'</span></div>').join(''):'<div class="mut small">Brak.</div>')+'</div>';
 }
@@ -1738,18 +1738,21 @@ function holidays(y){if(_hol[y])return _hol[y];const H={},f=(md,n)=>H[y+'-'+md]=
   const e=easter(y);H[e]='Wielkanoc';H[addDays(e,1)]='Poniedziałek Wielkanocny';H[addDays(e,49)]='Zielone Świątki';H[addDays(e,60)]='Boże Ciało';return _hol[y]=H}
 const isHol=ds=>!!holidays(+ds.slice(0,4))[ds],isSun=ds=>new Date(ds+'T12:00').getDay()===0;
 /* godziny niedzielne/świąteczne liczone wg doby 6:00–6:00 (art. 151^10 KP) */
-function specHours(ds,code){const t=d=>isSun(d)||isHol(d);let sun=0,hol=0;const add=(d,h)=>{if(isHol(d))hol+=h;else if(isSun(d))sun+=h};
+/* faktyczna długość nocki 19:00–7:00 (zmiana czasu: marzec 11 h, październik 13 h) */
+function nightLen(ds){const a=new Date(ds+'T19:00:00'),b=new Date(addDays(ds,1)+'T07:00:00');return Math.round((b-a)/36e5)}
+function specHours(ds,code,dst){dst=dst||0;const t=d=>isSun(d)||isHol(d);let sun=0,hol=0;const add=(d,h)=>{if(isHol(d))hol+=h;else if(isSun(d))sun+=h};
   if(code==='D')add(ds,12);
-  if(code==='N'){add(ds,11);add(addDays(ds,1),1)}
+  if(code==='N'){add(ds,11+dst);add(addDays(ds,1),1)}
   return{sun,hol}}
 function wymiar(k){const y=+k.slice(0,4),m=+k.slice(5,7),n=new Date(y,m,0).getDate();let h=0;
   for(let d=1;d<=n;d++){const ds=k+'-'+String(d).padStart(2,'0'),wd=new Date(ds+'T12:00').getDay();if(wd>=1&&wd<=5)h+=8;if(isHol(ds)&&wd!==0)h-=8}return h}
 function hoursOf(name,k){
   const g=graf[k];if(!g||!g.rows[name])return null;const r=g.rows[name],o={d:0,n:0,u:0,night:0,sun:0,hol:0,holDays:[]};
   Object.keys(r).forEach(d=>{const c=r[d],ds=k+'-'+String(d).padStart(2,'0');
-    if(c==='D')o.d++;else if(c==='N'){o.n++;o.night+=8}else if(c==='U'){o.u++;return}else return;
-    const sp=specHours(ds,c);o.sun+=sp.sun;o.hol+=sp.hol;if(sp.hol)o.holDays.push(fmtD(ds).slice(0,5))});
-  o.h=(o.d+o.n)*12;o.wym=wymiar(k);return o;
+    let dst=0;
+    if(c==='D')o.d++;else if(c==='N'){o.n++;dst=nightLen(ds)-12;o.night+=8+dst;o.dstAdj=(o.dstAdj||0)+dst;if(dst)(o.dstDays=o.dstDays||[]).push(fmtD(ds).slice(0,5))}else if(c==='U'){o.u++;return}else return;
+    const sp=specHours(ds,c,dst);o.sun+=sp.sun;o.hol+=sp.hol;if(sp.hol)o.holDays.push(fmtD(ds).slice(0,5))});
+  o.h=(o.d+o.n)*12+(o.dstAdj||0);o.wym=wymiar(k);return o;
 }
 let hrView=null;
 function hrMonths(mgr){return Object.keys(graf).filter(k=>mgr||graf[k].pub).sort()}
@@ -1761,7 +1764,7 @@ function myHoursHTML(){
   const k=hrPick(ks),o=hoursOf(me,k);
   const row=(l,v,b)=>'<div class="row"><div class="lbl">'+l+'</div><div style="font-weight:'+(b?800:600)+';font-size:'+(b?20:16)+'px">'+v+'</div></div>';
   return '<div class="card">'+hrNav(ks,k)+'</div><div class="card"><h2>⏱️ '+esc(me)+'</h2>'+
-    row('☀️ Zmiany dzienne',o.d+' × 12 h = '+o.d*12+' h')+row('🌙 Zmiany nocne',o.n+' × 12 h = '+o.n*12+' h')+row('Razem',o.d+o.n+' zmian · '+o.h+' h',1)+'</div>'+
+    row('☀️ Zmiany dzienne',o.d+' × 12 h = '+o.d*12+' h')+row('🌙 Zmiany nocne',o.n+' × 12 h = '+o.n*12+' h'+(o.dstAdj?'<br><span class="mut small">zmiana czasu '+o.dstDays.join(', ')+': '+(o.dstAdj>0?'+':'')+o.dstAdj+' h</span>':''))+row('Razem',o.d+o.n+' zmian · '+o.h+' h',1)+'</div>'+
     '<div class="card"><h2>📋 W tym</h2>'+row('🌙 Godziny w porze nocnej',o.night+' h')+row('📅 Godziny w niedziele',o.sun+' h')+row('🎄 Godziny w święta',o.hol+' h'+(o.holDays.length?'<br><span class="mut small">'+o.holDays.join(', ')+'</span>':''))+row('🏖️ Urlop',o.u+' '+plural(o.u,'dzień','dni','dni'))+row('Wymiar pełnego etatu w miesiącu',o.wym+' h')+'</div>'+
     '<div class="mut small" style="padding:0 6px">Wyliczone z opublikowanego grafiku (po zamianach). Pora nocna: 8 h na każdej nocce. Niedziela i święto liczone od 6:00 do 6:00 następnego dnia. Ostateczne rozliczenie robi kierownik.</div>';
 }
@@ -1771,7 +1774,7 @@ function hoursMgrHTML(){
   let h='<div class="card noprint">'+hrNav(ks,k)+(g.pub?'':'<div class="small" style="color:var(--bad);margin-top:6px">Grafik nieopublikowany – wersja robocza</div>')+'</div>';
   h+='<div class="card" style="overflow-x:auto"><h2>⏱️ Godziny z grafiku</h2><div class="mut small">Wymiar pełnego etatu: <b>'+wymiar(k)+' h</b></div><table class="ht"><tr><th>Pracownik</th><th>☀️</th><th>🌙</th><th>Godz.</th><th>Nocne</th><th>Niedz.</th><th>Święta</th><th>Urlop</th></tr>'+
     names.map(n=>{const o=hoursOf(n,k);return '<tr><td>'+esc(n)+'</td><td>'+o.d+'</td><td>'+o.n+'</td><td><b>'+o.h+'</b></td><td>'+o.night+'</td><td>'+o.sun+'</td><td>'+o.hol+'</td><td>'+o.u+'</td></tr>'}).join('')+'</table>'+
-    '<div class="mut small" style="margin-top:8px">Pora nocna 8 h na nocce · niedziele i święta wg doby 6:00–6:00 · urlop w dniach.</div></div>'+
+    '<div class="mut small" style="margin-top:8px">Pora nocna 8 h na nocce · niedziele i święta wg doby 6:00–6:00 · urlop w dniach.'+(names.some(n=>hoursOf(n,k).dstAdj)?' · <b>Nocka ze zmianą czasu</b> liczona faktycznie (marzec 11 h, październik 13 h).':'')+'</div></div>'+
     '<button class="btn ghost noprint" data-act="hrcopy">📋 Kopiuj do Excela</button>'+pdfBtn();
   return h;
 }
@@ -2168,9 +2171,10 @@ function updBar(){
   $('.prog i').style.width=Math.round((st.ok+st.bad)/st.total*100)+'%';
 }
 function renderSection(sid){
-  const s=draft.sections.find(x=>x.id===sid),el=$('#sec-'+sid);
+  const s=draft.sections.find(x=>x.id===sid);let el=$('#sec-'+sid);
   if(!s||!el)return render();
-  el.outerHTML=sectionHTML(draft,s);updBar();hydrate();
+  const a=document.activeElement;if(a&&a!==document.body&&el.contains(a)&&a.blur){a.blur();el=$('#sec-'+sid);if(!el)return}
+  try{el.outerHTML=sectionHTML(draft,s)}catch(e){return render()}updBar();hydrate();
 }
 function openModal(k){const it=findItem(draft,k);$('#m-item').textContent=it?it.t:'';const m=$('#modal');m.dataset.k=k;m.hidden=false;tick()}
 function closeModal(){const m=$('#modal');m.hidden=true;m.dataset.k=''}
