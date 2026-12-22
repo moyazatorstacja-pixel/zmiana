@@ -182,6 +182,7 @@ textarea,input,select{border-radius:12px;font-size:17px}
 .hi{box-shadow:none;border:1px solid var(--line);border-radius:14px}
 /* ekran główny */
 .hello{margin:6px 4px 14px}
+.intro{text-align:center;padding:26px 20px 18px}.intro .ib{font-size:52px;line-height:1;margin-bottom:10px}.intro h2{justify-content:center;font-size:22px}.intro .it{text-align:left;line-height:1.55;font-size:16px;margin-top:8px}.idots{display:flex;gap:6px;justify-content:center;margin-top:18px}.idots i{width:8px;height:8px;border-radius:50%;background:#d5dbe5}.idots i.on{background:var(--asphalt,#1f2a37);width:22px;border-radius:4px}
 .hello b{display:block;font-size:27px;line-height:1.15;font-weight:700;color:var(--asphalt)}
 .hello span{color:var(--mut);font-size:16px}
 .ck{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
@@ -416,8 +417,8 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='2.7',APP_DATE='22.12.2026';
-const KEEP_PHOTOS_DAYS=45, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
+const APP_VER='2.8',APP_DATE='22.12.2026';
+const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
 
@@ -864,6 +865,7 @@ function helloHTML(){
 }
 /* ===== prywatny telefon pracownika ===== */
 let me=LS.get('pz_me','');
+if(me&&!localStorage.getItem('pz_intro'))localStorage.setItem('pz_intro','old');
 function myShifts(name,days){
   const out=[],t=todayStr();
   for(let i=0;i<days;i++){const ds=addDays(t,i),k=ds.slice(0,7),g=graf[k];if(!g||!g.pub)continue;const c=((g.rows||{})[name]||{})[+ds.slice(8)];if(c==='D'||c==='N'||c==='U')out.push({ds,c})}
@@ -907,6 +909,7 @@ function privHomeHTML(){
       tileHTML('taskmgr','💪','c3','Zadania specjalne',(cfg.tasks||[]).length+' '+plural((cfg.tasks||[]).length,'zadanie','zadania','zadań'))+
       tileHTML('expmgr','🏷️','c4','Krótkie terminy · lista',d?{t:d+' do zdjęcia',r:1}:u+' na liście')+
       tileHTML('exp','➕','c5','Zgłoś krótki termin','Dodaj produkt')+'</div>';}
+  h+='<button class="mgrlink" data-act="introopen">👋 Jak korzystać z aplikacji</button>';
   h+='<button class="mgrlink" data-act="privwho">🙋 To nie Ty? Zmień osobę</button>';
   h+='<div class="ver">Wersja '+APP_VER+' · '+APP_DATE+' · '+(isDep()?'telefon zastępcy':'prywatny telefon')+'</div>';
   if(!standalone)h+='<div class="card tip" style="margin-top:12px">📲 <b>Dodaj do ekranu głównego:</b> Android – Chrome ⋮ → „Dodaj do ekranu głównego”. iPhone – Safari → Udostępnij → „Do ekranu początkowego”.</div>';
@@ -948,6 +951,7 @@ function homeHTML(){
     (guideSections().length?tileHTML('guide','📖','c5','Ściągawka','Super MOYA, flota, telefony'):'')+
   '</div>';
   h+=goalsCard();
+  h+='<button class="mgrlink" data-act="introopen">👋 Nowa osoba w zespole? Zobacz, jak to działa</button>';
   h+='<button class="mgrlink" data-act="panel">🔒 Panel kierownika</button>';
   h+='<div class="ver">Wersja '+APP_VER+' · '+APP_DATE+'</div>';
   if(!standalone)h+='<div class="card tip" style="margin-top:12px">📲 <b>Dodaj do ekranu głównego:</b> w Chrome ⋮ → „Dodaj do ekranu głównego”.</div>';
@@ -1792,6 +1796,34 @@ function guideHTML(){
   return '<div class="card"><h2>📖 Ściągawka stacji</h2><div class="mut small">Najważniejsze informacje pod ręką. Numery telefonów można kliknąć.</div></div>'+
     S.map((x,i)=>'<details class="dsec card" style="padding:0 16px"'+(S.length===1?' open':'')+'><summary><span>'+esc(x.t)+'</span><span class="mut small">›</span></summary><div style="padding-bottom:12px;white-space:pre-wrap;line-height:1.5">'+linkify(x.b.join('\n').trim())+'</div></details>').join('');
 }
+
+/* ===== wprowadzenie dla nowej osoby ===== */
+let introStep=0;
+function introPages(){
+  const dep=cfg.depName?' (<b>'+esc(cfg.depName)+'</b>)':'';
+  const work=[
+    ['👋','Witaj w zespole!','To jest aplikacja naszej stacji na <b>telefonie służbowym</b>. Pomaga przekazać zmianę tak, żeby nic nie umknęło – i żeby każdy wiedział, co zastaje.<br><br>Zajmie Ci to 2 minuty. Przesuwaj przyciskiem <b>Dalej</b>.'],
+    ['▶','Przyjęcie i zdanie zmiany','<b>Przyjęcie</b>: 7–8 i 19–20 · <b>Zdanie</b>: 6–7 i 18–19.<br><br>Aplikacja sama podpowiada, <b>kto z Was dwojga</b> wypełnia listę – tak, żeby wszyscy robili to po równo.<br><br>Idziesz punkt po punkcie: <b>✓</b> gdy wszystko w porządku, <b>!</b> gdy coś nie gra (z krótkim opisem). Po każdym punkcie aplikacja przewija do następnego.'],
+    ['⚠️','Coś nie gra? Zgłoś','Jeśli zastajesz problem – naciśnij <b>!</b> przy punkcie i napisz, co widzisz. Dzięki temu wiadomo, w jakim stanie przejęłaś/przejąłeś zmianę, a sprawa szybciej trafia do naprawy.<br><br>Przy niektórych punktach aplikacja poprosi o <b>zdjęcie</b> – zrób je aparatem na miejscu.'],
+    ['📌','Polecenia, terminy, ściągawka','<b>📌 Polecenia na zmianę</b> – dodatkowe zadania od kierownika lub zastępczyni. Potwierdzasz je przy zdaniu zmiany.<br><br><b>🏷️ Krótkie terminy</b> – zgłaszasz produkty z kończącą się datą.<br><br><b>📖 Ściągawka</b> – Super MOYA, karty flotowe, HELPDESK i ważne telefony. Numery można kliknąć.'],
+    ['ℹ️','Kto co widzi','Raporty z checklist widzi <b>kierownik</b>. Treść list (zgłoszenia, odczyty, sprzedaż) widzi też <b>zastępczyni kierownika</b>'+dep+'.<br><br>Na swoim prywatnym telefonie możesz mieć grafik, swoje godziny i zamiany – poproś kierownika o link.<br><br><b>Powodzenia na pierwszej zmianie! 🙂</b>']
+  ];
+  const priv=[
+    ['👋','Witaj w aplikacji stacji!','Na swoim telefonie masz <b>swoje sprawy</b>: grafik, godziny, zamiany i ściągawkę. Nikt nie widzi tu Twoich prywatnych danych z telefonu.<br><br>Zajmie Ci to minutę. Przesuwaj przyciskiem <b>Dalej</b>.'],
+    ['👥','Grafik i Twoje godziny','Na górze widzisz <b>swoje najbliższe zmiany</b> i kto dziś pracuje.<br><br><b>👥 Grafik</b> – cały zespół (pojawia się, gdy kierownik go opublikuje).<br><b>⏱️ Moje godziny</b> – ile godzin wychodzi Ci z grafiku, w tym noce i niedziele.'],
+    ['🔄','Zamiany i propozycje','<b>🔄 Zamiany zmian</b> – poproś o zamianę z kimś z zespołu. Zatwierdza kierownik'+(cfg.depName?' lub zastępczyni':'')+', status zobaczysz na ekranie głównym.<br><br><b>✍️ Propozycje grafiku</b> – od 1. do 20. dnia miesiąca wpisujesz, kiedy chcesz/nie możesz pracować w następnym miesiącu.'],
+    ['📖','Ściągawka i wyróżnienia','<b>📖 Ściągawka</b> – Super MOYA, MOYA firma, karty flotowe, HELPDESK i ważne telefony. Numery można kliknąć.<br><br><b>🏅 Wyróżnienia</b> – co tydzień i co miesiąc doceniamy osoby, którym szczególnie dobrze poszło.'],
+    ['ℹ️','Co wysyła Twój telefon','Tylko to, co sam/sama wpiszesz: <b>prośby o zamianę</b> i <b>propozycje grafiku</b>, plus raz dziennie informację, że <b>masz aplikację</b> (wersja i rodzaj telefonu).<br><br>Checklisty zmian wypełniacie na <b>telefonie służbowym</b>. Ich raporty widzi kierownik, a treść także zastępczyni'+dep+'.<br><br><b>Miłego korzystania! 🙂</b>']
+  ];
+  return sync.role==='priv'?priv:work;
+}
+function introHTML(){
+  const P=introPages(),i=Math.max(0,Math.min(introStep,P.length-1)),x=P[i],last=i===P.length-1;
+  return '<div class="card intro"><div class="ib">'+x[0]+'</div><h2>'+x[1]+'</h2><div class="it">'+x[2]+'</div>'+
+    '<div class="idots">'+P.map((_,j)=>'<i'+(j===i?' class="on"':'')+'></i>').join('')+'</div></div>'+
+    '<div class="grid2">'+(i?'<button class="btn ghost" style="margin:0" data-act="intro" data-v="'+(i-1)+'">‹ Wstecz</button>':'<button class="btn ghost" style="margin:0" data-act="introend">Pomiń</button>')+
+    '<button class="btn" style="margin:0" data-act="'+(last?'introend':'intro')+'" data-v="'+(i+1)+'">'+(last?'Zaczynamy ✓':'Dalej ›')+'</button></div>';
+}
 /* ===== wyróżnienia (tydzień / miesiąc) – liczone automatycznie, publikuje kierownik ===== */
 function kudPeriod(kind,ref){
   if(kind==='w'){const from=weekKey(ref),to=addDays(from,7);return{id:'W'+from,kind,from,to,label:'Tydzień '+fmtD(from).slice(0,5)+'–'+fmtD(addDays(from,6)).slice(0,5)}}
@@ -2018,7 +2050,7 @@ function setHTML(){
     '<button class="btn ghost sm" data-act="caddtask">＋ Dodaj zadanie</button></div>';
   }
   if(S==='lists')h+=listsEdHTML(c);
-  if(S==='sync')h+=syncCardHTML();
+  if(S==='sync')h+=syncCardHTML()+'<div class="card"><h2>💾 Kopie i porządki (Google)</h2><div class="small" style="line-height:1.5">• <b>Kopia całej bazy</b> co tydzień (noc z soboty na niedzielę, ok. 3:00) – folder na Dysku <b>„Zmiana – kopie zapasowe”</b>. Trzymane jest 8 ostatnich kopii (ok. 2 miesiące).<br>• <b>Zdjęcia z checklist</b> starsze niż '+KEEP_PHOTOS_DAYS+' dni są usuwane z Dysku i z telefonów. Zdjęcia-wzory przy punktach zostają.<br>• Działa po jednorazowym uruchomieniu funkcji <b>setup</b> w Apps Script.</div></div>';
   if(S==='data'){
   h+=vCard;
   h+='<div class="card"><h2>💾 Dane</h2><div class="mut small">Wszystko zapisuje się tylko na tym telefonie. Nie czyść danych przeglądarki.</div>'+
@@ -2079,11 +2111,11 @@ function render(){
   if(route.name==='form'&&!draft)route={name:'home'};
   if(route.name==='set'&&!cfgEdit)route={name:'home'};
   if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','month','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
-  if(sync.role==='priv'&&!['home','graf','swap','sch','myhours','mykudos','guide'].concat(isDep()?['exp','expmgr','swapmgr','taskmgr','dtasks','dhist','ddetail','orders']:[]).includes(route.name))route={name:'home'};
+  if(sync.role==='priv'&&!['home','graf','swap','sch','myhours','mykudos','guide','intro'].concat(isDep()?['exp','expmgr','swapmgr','taskmgr','dtasks','dhist','ddetail','orders']:[]).includes(route.name))route={name:'home'};
   if(isDep()&&route.name==='exp'&&!expBy&&me)expBy=me;
   if(['myhours','mykudos'].includes(route.name)&&(sync.role!=='priv'||!me))route={name:'home'};
   if(sync.role==='priv'){if(!schBy&&me)schBy=me;if(!grMine&&me)grMine=me}
-  const titles={orders:'Polecenia na zmianę',devs:'Aplikacja u pracowników',dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',hoursmgr:'Godziny z grafiku',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',month:'Raport miesięczny',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',summary:'Podsumowanie tygodnia',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',done:'Zapisano'};
+  const titles={intro:'Jak to działa',orders:'Polecenia na zmianę',devs:'Aplikacja u pracowników',dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',hoursmgr:'Godziny z grafiku',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',month:'Raport miesięczny',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',summary:'Podsumowanie tygodnia',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',done:'Zapisano'};
   $('#title').textContent=titles[route.name]||'';
   $('#back').style.visibility=route.name==='home'?'hidden':'visible';
   prog.hidden=route.name!=='form';
@@ -2109,6 +2141,7 @@ function render(){
     case 'myhours':m.innerHTML=myHoursHTML();break;
     case 'mykudos':m.innerHTML=myKudosHTML();break;
     case 'guide':m.innerHTML=guideHTML();break;
+    case 'intro':m.innerHTML=introHTML();break;
     case 'hoursmgr':m.innerHTML=pdfHead('Godziny z grafiku')+hoursMgrHTML();break;
     case 'dhist':m.innerHTML=dHistHTML();break;
     case 'ddetail':{const r=hist.find(x=>x.id===route.arg);if(!r){route={name:'dhist'};return render()}m.innerHTML=pdfHead(KIND[r.kind]+' – '+fmt(r.done))+dDetailHTML(r);break}
@@ -2630,7 +2663,10 @@ document.addEventListener('click',async e=>{
       if(S.swaps){swaps=[];saveSwaps()}
       if(S.sched){sched={};LS.set('pz_sched',sched)}
       toast('Wyczyszczono – zmiana trafi na pozostałe urządzenia');go('home');break}
-    case 'setme': me=b.dataset.v;LS.set('pz_me',me);schBy=me;grMine=me;swDraft=null;devPing();render();break;
+    case 'setme': me=b.dataset.v;LS.set('pz_me',me);schBy=me;grMine=me;swDraft=null;devPing();if(!localStorage.getItem('pz_intro')){introStep=0;go('intro')}else render();break;
+    case 'intro': introStep=+b.dataset.v||0;render();window.scrollTo(0,0);break;
+    case 'introend': localStorage.setItem('pz_intro','1');introStep=0;go('home');break;
+    case 'introopen': introStep=0;go('intro');break;
     case 'privwho': if(confirm('Zmienić osobę na tym telefonie?')){me='';LS.set('pz_me','');schBy='';grMine='';swDraft=null;render()}break;
     case 'funnext': if(draft){draft.fun=nextFun();saveDraft()}render();break;
     case 'funhide': if(draft){draft.funHide=true;saveDraft()}render();break;
@@ -2815,7 +2851,7 @@ async function prune(){
   while(hist.length>KEEP_REPORTS){allPhotos(hist.pop()).forEach(phDel);ch=true}
   for(const r of hist){
     if((r.done||0)<lim&&allPhotos(r).length){
-      allPhotos(r).forEach(phDel);r.photos=[];r.salesPhotos=[];for(const k in r.items)if(r.items[k].photos)r.items[k].photos=[];
+      allPhotos(r).forEach(phDel);r.photos=[];r.salesPhotos=[];for(const k in r.items)if(r.items[k].photos)r.items[k].photos=[];for(const t in (r.taskAct||{}))if(r.taskAct[t].photos)r.taskAct[t].photos=[];
       r.photosRemoved=true;ch=true;
     }
   }
