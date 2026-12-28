@@ -418,7 +418,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='2.9.4',APP_DATE='22.12.2026';
+const APP_VER='2.9.5',APP_DATE='22.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -1733,6 +1733,25 @@ function devsHTML(){
   return h;
 }
 /* ===== realizacja celów sprzedaży ===== */
+let wasteMk=null;
+function wasteReal(mk){
+  const ends=hist.filter(r=>r.kind==='end'&&!r.abandoned&&(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7)===mk);
+  const w={},sold={};ends.forEach(r=>{for(const id in r.waste||{})w[id]=(w[id]||0)+(+r.waste[id]||0);for(const id in r.sales||{})sold[id]=(sold[id]||0)+(+r.sales[id]||0)});
+  const rows=(cfg.waste||[]).map(it=>{const n=w[it.id]||0,sl=it.goal?(sold[it.goal]||0):null,pct=(it.goal&&(sl+n))?Math.round(n/(sl+n)*100):null;return{id:it.id,name:it.name||'(bez nazwy)',n,sold:sl,pct}});
+  const total=rows.reduce((a,x)=>a+x.n,0);
+  return{rows,total,n:ends.length};
+}
+function wasteMgrHTML(){
+  const mk=wasteMk||todayStr().slice(0,7),R=wasteReal(mk),y=+mk.slice(0,4),m=+mk.slice(5)-1,mn=new Date(y,m,1).toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
+  let h='<div class="card noprint"><div class="seg"><button class="segb" data-act="wastem" data-v="-1">‹</button><button class="segb on" style="flex:3">'+esc(mn.charAt(0).toUpperCase()+mn.slice(1))+'</button><button class="segb" data-act="wastem" data-v="1">›</button></div></div>';
+  if(!(cfg.waste||[]).length)return h+'<div class="card mut">Brak produktów strat. Dodaj je w Ustawienia → 🗑️ Straty gastro.</div>';
+  h+='<div class="card"><div class="mut small">Zsumowane straty ze wszystkich zdań zmiany w miesiącu. Raporty zdania zmiany: '+R.n+'.</div></div>';
+  h+='<div class="card"><h2>🗑️ Straty razem<span class="cnt">'+R.total+' szt.</span></h2>'+
+    '<div class="scroll"><table class="tbl"><tr><th>Produkt</th><th>Straty</th><th>Wyłożono</th><th>% strat</th></tr>'+
+    R.rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td><b>'+x.n+'</b></td><td>'+(x.sold!=null?x.sold+x.n:'–')+'</td><td'+(x.pct!=null&&x.pct>=20?' style="color:var(--bad);font-weight:800"':'')+'>'+(x.pct==null?'–':x.pct+'%')+'</td></tr>').join('')+
+    '</table></div><div class="mut small" style="margin-top:8px">„Wyłożono” = sprzedane + stracone (dla produktów powiązanych z celem sprzedaży). „% strat” = ile z wyłożonych poszło w straty.</div></div>';
+  return h+pdfBtn();
+}
 let salesMk=null;
 function shiftEnded(ds,sh,now){const e=new Date(ds+'T'+(sh==='D'?'19':'07')+':00');if(sh==='N')e.setDate(e.getDate()+1);return now>=e.getTime()}
 function salesReal(mk){
@@ -2016,6 +2035,7 @@ function panelHTML(){
       tileHTML('orders','📌','c6','Polecenia na zmianę',(()=>{const n=orders.filter(o=>o&&!o.done&&!o.cancel).length;return n?n+' do zrobienia':'Dodaj zadanie na dziś'})())+
       tileHTML('devs','📱','c3','Aplikacja u pracowników',(()=>{const nm=new Set(Object.values(devs).map(d=>d&&d.name));const n=cfg.staff.filter(x=>nm.has(x)).length;return n+' z '+cfg.staff.length+' ma aplikację'})())+
       tileHTML('salesmgr','🎯','c2','Realizacja celów',(()=>{const R=salesReal(todayStr().slice(0,7)),w=R.rows.filter(x=>x.pctTo!=null);return w.length?'Średnio '+Math.round(w.reduce((a,x)=>a+x.pctTo,0)/w.length)+'% celu do dziś':'Cel dzienny · dzień/noc'})())+
+      tileHTML('wastemgr','🗑️','c3','Straty gastro',(()=>{const R=wasteReal(todayStr().slice(0,7));return R.total?R.total+' szt. w tym miesiącu':'Zbiorczy raport strat'})())+
       tileHTML('hoursmgr','⏱️','c5','Godziny z grafiku','Do wypłat · Excel, PDF')+
       tileHTML('kudos','🏆','c4','Wyróżnienia',kudPending().length?{t:'Do zatwierdzenia',r:1}:'Tydzień i miesiąc',kudPending().length||'')+
       tileHTML('grafmgr','👥','c1','Grafik','Wklej z Excela, opublikuj')+
@@ -2168,7 +2188,7 @@ function render(){
   const m=$('main'),bar=$('#bar'),prog=$('.prog');
   if(route.name==='form'&&!draft)route={name:'home'};
   if(route.name==='set'&&!cfgEdit)route={name:'home'};
-  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','month','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
+  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','month','wastemgr','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
   if(sync.role==='priv'&&!['home','graf','swap','sch','myhours','mykudos','guide','intro'].concat(isDep()?['exp','expmgr','swapmgr','taskmgr','dtasks','dhist','ddetail','orders']:[]).includes(route.name))route={name:'home'};
   if(isDep()&&route.name==='exp'&&!expBy&&me)expBy=me;
   if(['myhours','mykudos'].includes(route.name)&&(sync.role!=='priv'||!me))route={name:'home'};
@@ -2194,6 +2214,7 @@ function render(){
     case 'swapmgr':m.innerHTML=swapMgrHTML();break;
     case 'summary':m.innerHTML=pdfHead('Podsumowanie tygodnia')+summaryHTML();break;
     case 'month':m.innerHTML=pdfHead('Raport miesięczny')+monthHTML();break;
+    case 'wastemgr':m.innerHTML=pdfHead('Straty gastro')+wasteMgrHTML();break;
     case 'practice':m.innerHTML=practiceHTML();break;
     case 'kudos':m.innerHTML=kudosHTML();break;
     case 'myhours':m.innerHTML=myHoursHTML();break;
@@ -2505,7 +2526,7 @@ document.addEventListener('click',async e=>{
       if(route.name==='dtasks'){cfgEdit=null;go('taskmgr');break}
       if(route.name==='ddetail'){go('dhist');break}
       if(route.name==='sch'&&schMgr){schMgr=false;schDraft=null;go('schmgr');break}
-      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','month','reset','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
+      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','month','wastemgr','reset','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
     case 'home': if(route.name==='set'){if(cfgEdit&&JSON.stringify(cfgEdit)!==JSON.stringify(cfgBase)&&confirm('Masz niezapisane zmiany w ustawieniach. Zapisać je?')){saveCfg();break}cfgEdit=null;setSec=null} go('home'); break;
     case 'hist': go(mgrOpen()?'hist':'lock','panel'); break;
     case 'panel': go(mgrOpen()?'panel':'lock','panel'); break;
@@ -2688,6 +2709,8 @@ document.addEventListener('click',async e=>{
     case 'guide': go('guide');break;
     case 'hoursmgr': if(!mgrOpen())return;hrView=null;go('hoursmgr');break;
     case 'salesmgr': if(!mgrOpen())return;salesMk=null;go('salesmgr');break;
+    case 'wastemgr': if(!mgrOpen())return;wasteMk=null;go('wastemgr');break;
+    case 'wastem': {const mk=wasteMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);wasteMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
     case 'devs': if(!mgrOpen())return;go('devs');break;
     case 'salesm': {const mk=salesMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);salesMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
     case 'hrv': if(b.dataset.v){hrView=b.dataset.v;render()}break;
