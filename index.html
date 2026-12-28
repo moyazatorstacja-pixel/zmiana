@@ -418,7 +418,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='2.9.6',APP_DATE='22.12.2026';
+const APP_VER='2.9.9',APP_DATE='22.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -430,7 +430,7 @@ const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));if(SYNC_MAP[k]&&!applying){scanQ.add(SYNC_MAP[k]);setTimeout(flushScan,300)}return true}catch(e){toast('Brak miejsca w pamięci telefonu');return false}}
 };
-function defaultCfg(){return {auditOn:true,ver:4,station:'',managerPin:'',staff:[],randomPhotos:2,photoLimit:60,tapGap:2,salesPhoto:true,goals:clone(DEFAULT_GOALS),lists:Object.assign(clone(DEFAULT_LISTS),{audit:clone(DEFAULT_AUDIT)})}}
+function defaultCfg(){return {auditOn:true,ver:4,station:'',managerPin:'',staff:[],randomPhotos:2,photoLimit:60,tapGap:2,salesPhoto:true,revoked:[],goals:clone(DEFAULT_GOALS),lists:Object.assign(clone(DEFAULT_LISTS),{audit:clone(DEFAULT_AUDIT)})}}
 let cfg=LS.get('pz_cfg',null);
 if(!cfg||cfg.ver!==4){
   const old=cfg||{},old1=LS.get('pz_set',null)||{};
@@ -973,7 +973,7 @@ function homeHTML(){
     tileHTML('graf','👥','c1','Grafik',pub?'Kto kiedy pracuje':'Jeszcze nie gotowy')+
     tileHTML('swap','🔄','c2','Zamiany zmian',nb?nb+' czeka na kierownika':'Poproś o zamianę')+
     tileHTML('exp','🏷️','c3','Krótkie terminy',due?{t:due+' do zdjęcia dziś',r:1}:soon?soon+' na liście':'Zgłoś produkt',due)+
-    tileHTML('sch','✍️','c4','Propozycje grafiku',open?(left<=5?{t:'Na '+mn+' · zostało '+(left+1)+' '+plural(left+1,'dzień','dni','dni'),r:1}:'Na '+mn+' · do '+schDeadline()):'Od 1. dnia miesiąca')+
+    (sync.role!=='staff'?tileHTML('sch','✍️','c4','Propozycje grafiku',open?(left<=5?{t:'Na '+mn+' · zostało '+(left+1)+' '+plural(left+1,'dzień','dni','dni'),r:1}:'Na '+mn+' · do '+schDeadline()):'Od 1. dnia miesiąca'):'')+
     (guideSections().length?tileHTML('guide','📖','c5','Ściągawka','Super MOYA, flota, telefony'):'')+
   '</div>';
   h+=goalsCard();
@@ -1723,12 +1723,14 @@ function dTasksHTML(){
 }
 /* ===== kto ma aplikację ===== */
 function devsHTML(){
-  const by={};Object.values(devs).forEach(d=>{if(!d||!d.name)return;if(!by[d.name]||by[d.name].seen<d.seen)by[d.name]=d});
+  const by={};Object.entries(devs).forEach(([id,d])=>{if(!d||!d.name)return;if(!by[d.name]||by[d.name].seen<d.seen)by[d.name]=Object.assign({},d,{id})});
+  const rev=cfg.revoked||[];
   const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<60?(m<2?'przed chwilą':m+' min temu'):m<1440?Math.round(m/60)+' h temu':Math.round(m/1440)+' '+plural(Math.round(m/1440),'dzień','dni','dni')+' temu'};
   const has=cfg.staff.filter(n=>by[n]),no=cfg.staff.filter(n=>!by[n]);
   let h='<div class="card"><h2>📱 Aplikacja u pracowników</h2><div class="mut small">Prywatne telefony połączone linkiem pracowniczym lub linkiem zastępcy. Telefon melduje się przy każdym otwarciu aplikacji (raz dziennie).</div>'+
     '<div class="score" style="font-size:40px;margin:10px 0 0">'+has.length+' / '+cfg.staff.length+'</div><div class="mut small" style="text-align:center">pracowników ma aplikację</div></div>';
-  h+='<div class="card"><h2>✅ Mają aplikację<span class="cnt">'+has.length+'</span></h2>'+(has.length?has.map(n=>{const d=by[n];return '<div class="pi"><b>'+esc(n)+'</b>'+(d.dep?' <span class="bd">🧑‍💼 zastępca</span>':'')+'<br><span class="mut small">ostatnio: '+ago(d.seen)+' · '+esc(d.os||'')+' · wersja '+esc(d.ver||'?')+(d.icon?' · ikona na ekranie ✓':' · <b>bez ikony na ekranie</b>')+(d.ver!==APP_VER?' · <span style="color:#b77900">stara wersja</span>':'')+'</span></div>'}).join(''):'<div class="mut small">Jeszcze nikt.</div>')+'</div>';
+  h+='<div class="card"><h2>✅ Mają aplikację<span class="cnt">'+has.length+'</span></h2>'+(has.length?has.map(n=>{const d=by[n];return '<div class="pi"><b>'+esc(n)+'</b>'+(d.dep?' <span class="bd">🧑‍💼 zastępca</span>':'')+(d.id&&rev.indexOf(d.id)>=0?' <span class="bd" style="background:var(--bad);color:#fff">🔒 odłączony</span>':'')+'<br><span class="mut small">ostatnio: '+ago(d.seen)+' · '+esc(d.os||'')+' · wersja '+esc(d.ver||'?')+(d.icon?' · ikona na ekranie ✓':' · <b>bez ikony na ekranie</b>')+(d.ver!==APP_VER?' · <span style="color:#b77900">stara wersja</span>':'')+'</span>'+(d.id?'<div style="margin-top:6px">'+(rev.indexOf(d.id)>=0?'<button class="chip" data-act="devunrevoke" data-id="'+esc(d.id)+'">↩️ Przywróć dostęp</button>':'<button class="chip" data-act="devrevoke" data-id="'+esc(d.id)+'" data-n="'+esc(n)+'">🔒 Odetnij dostęp</button>')+'</div>':'')+'</div>'}).join(''):'<div class="mut small">Jeszcze nikt.</div>')+'</div>';
+  if(rev.length)h+='<div class="card"><div class="mut small">🔒 Odłączony telefon traci dostęp do grafiku i zamian przy najbliższym połączeniu i widzi komunikat „Dostęp wyłączony”. Jeśli ktoś naprawdę odchodzi, usuń go też z listy pracowników (Ustawienia → Pracownicy).</div></div>';
   h+='<div class="card"><h2>❌ Nie mają aplikacji<span class="cnt">'+no.length+'</span></h2>'+(no.length?no.map(n=>'<div class="pi">'+esc(n)+'</div>').join('')+'<div class="mut small" style="margin-top:8px">Wyślij im link: Ustawienia → ☁️ Synchronizacja → „📱 Kopiuj link dla pracowników”. Osoby, które połączyły się przed tą wersją, pojawią się tu po najbliższym otwarciu aplikacji.</div>':'<div class="mut small">Wszyscy mają aplikację 🎉</div>')+'</div>';
   return h;
 }
@@ -1945,6 +1947,10 @@ function kudCalc(P){
   const L={};rs.filter(r=>r.kind!=='audit'&&r.filler).forEach(r=>{const o=L[r.filler]||(L[r.filler]={n:0,bad:0});o.n++;if(repIssues(r).length)o.bad++});
   const clean=Object.entries(L).filter(([n,o])=>!o.bad&&o.n>=(W?2:6)).sort((a,b)=>b[1].n-a[1].n).map(([n])=>n);
   if(clean.length)out.push({c:'clean',ic:'✅',t:'Wzorowe przekazanie zmiany',names:clean,v:'wszystkie listy bez uwag'});
+  // najbardziej rzetelne checklisty – bez sygnałów kontrolnych (szybkie klikanie, zdjęcia po czasie / z galerii)
+  const D={};rs.filter(r=>r.kind!=='audit'&&r.filler).forEach(r=>{const o=D[r.filler]||(D[r.filler]={n:0,bad:0});o.n++;o.bad+=fastItems(r).length+lateCount(r)+(r.oldPhotos||0)+(r.galBlocked||0)+(r.blocked||0)});
+  const dili=Object.entries(D).filter(([n,o])=>o.bad===0&&o.n>=(W?3:8)).sort((a,b)=>b[1].n-a[1].n).map(([n])=>n);
+  if(dili.length)out.push({c:'dili',ic:'🤝',t:'Najbardziej rzetelne checklisty',names:dili,v:'bez pośpiechu, zdjęcia na czas'});
   // krótkie terminy
   const E={};const inP=t=>{const d=dstr(new Date(t));return d>=P.from&&d<P.to};
   exps.forEach(e=>{if(e.by&&inP(e.addedAt))E[e.by]=(E[e.by]||0)+1;(e.adds||[]).forEach(a=>{if(a.by&&inP(a.at))E[a.by]=(E[a.by]||0)+1})});
@@ -2211,7 +2217,9 @@ function listsEdHTML(c){
 function render(){
   checkAbandoned();
   const m=$('main'),bar=$('#bar'),prog=$('.prog');
+  if(sync.role==='priv'&&sync.revoked){if(bar)bar.style.display='none';if(prog)prog.style.width='0';m.innerHTML='<div class="card" style="text-align:center;padding:30px 20px"><div style="font-size:48px">🔒</div><h2 style="justify-content:center">Dostęp wyłączony</h2><div class="mut" style="line-height:1.5;margin-top:8px">Ta aplikacja została odłączona przez kierownika. Jeśli to pomyłka, zgłoś się do kierownika.</div></div>';return}
   if(route.name==='form'&&!draft)route={name:'home'};
+  if(sync.role==='staff'&&route.name==='sch')route={name:'home'};
   if(route.name==='set'&&!cfgEdit)route={name:'home'};
   if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','month','wastemgr','rushmgr','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
   if(sync.role==='priv'&&!['home','graf','swap','sch','myhours','mykudos','guide','intro'].concat(isDep()?['exp','expmgr','swapmgr','taskmgr','dtasks','dhist','ddetail','orders']:[]).includes(route.name))route={name:'home'};
@@ -2536,7 +2544,7 @@ function saveCfg(){
     })).filter(s=>s.items.length);
     if(!lists[kind].length){toast('Lista jest pusta: '+KIND[kind]);return}
   }
-  cfg={depName:c.staff.includes(c.depName)?c.depName:'',goalSplit:clampInt(c.goalSplit==null?70:c.goalSplit,0,100,70),guide:String(c.guide||'').replace(/\r/g,'').trim(),schRules:c.schRules==null?SCH_RULES_DEF:String(c.schRules).replace(/\r/g,'').trim(),fun:c.fun!==false,drawFill:c.drawFill!==false,minCrew:clampInt(c.minCrew,1,30,MIN_CREW_DEF),uOverlap:clampInt(c.uOverlap,0,31,0),waste:(c.waste||[]).filter(w=>String(w.name||'').trim()).map(w=>({id:w.id,name:String(w.name).trim(),goal:w.goal||''})),tasks:saveTasks(c),taskLimit:{D:clampInt((c.taskLimit||{}).D,0,5,1),N:clampInt((c.taskLimit||{}).N,0,5,2)},auditOn:cfg.auditOn!==false,ver:4,listsVer:4,station:String(c.station||'').trim(),managerPin:pin,staff,randomPhotos:clampInt(c.randomPhotos,0,10,2),photoLimit:clampInt(c.photoLimit,15,900,60),tapGap:clampInt(c.tapGap,0,10,2),expWarn:clampInt(c.expWarn==null?10:c.expWarn,1,60,10),salesPhoto:!!c.salesPhoto,goals,lists};
+  cfg={depName:c.staff.includes(c.depName)?c.depName:'',goalSplit:clampInt(c.goalSplit==null?70:c.goalSplit,0,100,70),guide:String(c.guide||'').replace(/\r/g,'').trim(),schRules:c.schRules==null?SCH_RULES_DEF:String(c.schRules).replace(/\r/g,'').trim(),fun:c.fun!==false,drawFill:c.drawFill!==false,minCrew:clampInt(c.minCrew,1,30,MIN_CREW_DEF),uOverlap:clampInt(c.uOverlap,0,31,0),waste:(c.waste||[]).filter(w=>String(w.name||'').trim()).map(w=>({id:w.id,name:String(w.name).trim(),goal:w.goal||''})),tasks:saveTasks(c),taskLimit:{D:clampInt((c.taskLimit||{}).D,0,5,1),N:clampInt((c.taskLimit||{}).N,0,5,2)},auditOn:cfg.auditOn!==false,ver:4,listsVer:4,station:String(c.station||'').trim(),managerPin:pin,staff,randomPhotos:clampInt(c.randomPhotos,0,10,2),photoLimit:clampInt(c.photoLimit,15,900,60),tapGap:clampInt(c.tapGap,0,10,2),expWarn:clampInt(c.expWarn==null?10:c.expWarn,1,60,10),salesPhoto:!!c.salesPhoto,revoked:Array.isArray(c.revoked)?c.revoked.map(String):[],goals,lists};
   LS.set('pz_cfg',cfg);cfgEdit=null;cfgBase=null;mgrUntil=Date.now()+5*60000;
   toast('✅ Zapisano'+(draft?' – zmiany list obowiązują od następnej checklisty':''));
   if(mgrOpen()){cfgEdit=clone(cfg);cfgBase=clone(cfg);setSec=null;edItem=null;route={name:'set'};render();window.scrollTo(0,0)}else go('home');
@@ -2735,6 +2743,8 @@ document.addEventListener('click',async e=>{
     case 'guide': go('guide');break;
     case 'hoursmgr': if(!mgrOpen())return;hrView=null;go('hoursmgr');break;
     case 'salesmgr': if(!mgrOpen())return;salesMk=null;go('salesmgr');break;
+    case 'devrevoke': {if(!mgrOpen())return;const id=b.dataset.id;if(!confirm('Odciąć dostęp temu telefonowi'+(b.dataset.n?' ('+b.dataset.n+')':'')+'?\n\nAplikacja przestanie u niego działać przy najbliższym połączeniu.'))return;cfg.revoked=[...new Set([...(cfg.revoked||[]),id])];LS.set('pz_cfg',cfg);doSync();render();break}
+    case 'devunrevoke': {if(!mgrOpen())return;const id=b.dataset.id;cfg.revoked=(cfg.revoked||[]).filter(x=>x!==id);LS.set('pz_cfg',cfg);doSync();render();break}
     case 'wastemgr': if(!mgrOpen())return;wasteMk=null;go('wastemgr');break;
     case 'rushmgr': if(!mgrOpen())return;rushMk=null;go('rushmgr');break;
     case 'rushm': {const mk=rushMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);rushMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
@@ -3041,7 +3051,7 @@ function applyRemote(items,force){
 }
 async function api(body){
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),45000);
-  try{const r=await fetch(sync.url,{method:'POST',body:JSON.stringify(Object.assign({token:sync.token},body)),signal:ctl.signal});
+  try{const r=await fetch(sync.url,{method:'POST',body:JSON.stringify(Object.assign({token:sync.token,dev:localStorage.getItem('pz_devid')||''},body)),signal:ctl.signal});
     const j=await r.json();if(!j.ok)throw new Error(j.err||'Błąd serwera');return j}
   finally{clearTimeout(to)}
 }
@@ -3088,10 +3098,10 @@ async function doSync(){
     while(phq.length&&n<8){const id=phq[0];const b=await phGetLocal(id);if(b)await api({a:'photo',id,b64:await blobToB64(b)});phq.shift();LS.set('pz_phq',phq);n++}
     const j=await api({a:'pull',since:sync.since});
     const t=applyRemote(j.items,false);sync.since=j.now-2000;
-    sync.last=Date.now();sync.err='';
+    sync.last=Date.now();sync.err='';if(sync.revoked){sync.revoked=false}
     if(t)safeRender();
     if(phq.length||Object.keys(dirty).length)syncSoon(800);
-  }catch(e){sync.err=String(e&&e.name==='AbortError'?'Przekroczony czas połączenia':(e&&e.message)||e)}
+  }catch(e){const msg=String((e&&e.message)||e);if(msg==='revoked'){syncing=false;if(!sync.revoked){sync.revoked=true;LS.set('pz_sync',sync);render()}return}sync.err=String(e&&e.name==='AbortError'?'Przekroczony czas połączenia':msg)}
   finally{syncing=false;LS.set('pz_sync',sync);updSync()}
 }
 function syncLine(){
