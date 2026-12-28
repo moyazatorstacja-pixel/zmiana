@@ -418,7 +418,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='2.9.5',APP_DATE='22.12.2026';
+const APP_VER='2.9.6',APP_DATE='22.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -1733,7 +1733,31 @@ function devsHTML(){
   return h;
 }
 /* ===== realizacja celów sprzedaży ===== */
-let wasteMk=null;
+let wasteMk=null,rushMk=null;
+/* przeklikiwanie wg osób: kto i które punkty najczęściej klika <2 s */
+function fastByPerson(mk){
+  const inM=r=>(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7)===mk;
+  const recs=hist.filter(r=>r.kind!=='audit'&&!r.abandoned&&r.filler&&inM(r));
+  const P={};
+  recs.forEach(r=>{const o=P[r.filler]||(P[r.filler]={fills:0,fast:0,pts:{}});o.fills++;const fi=fastItems(r);o.fast+=fi.length;fi.forEach(x=>{const key=(x.icon?x.icon+' ':'')+x.sec+' – '+x.name;o.pts[key]=(o.pts[key]||0)+1})});
+  return Object.keys(P).map(nm=>{const o=P[nm];return{name:nm,fills:o.fills,fast:o.fast,avg:o.fills?o.fast/o.fills:0,pts:Object.entries(o.pts).sort((a,b)=>b[1]-a[1])}}).sort((a,b)=>b.fast-a.fast);
+}
+function rushMgrHTML(){
+  const mk=rushMk||todayStr().slice(0,7),y=+mk.slice(0,4),m=+mk.slice(5)-1,mn=new Date(y,m,1).toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
+  const R=fastByPerson(mk),flag=R.filter(x=>x.fast>0),clean=R.filter(x=>x.fast===0);
+  let h='<div class="card noprint"><div class="seg"><button class="segb" data-act="rushm" data-v="-1">‹</button><button class="segb on" style="flex:3">'+esc(mn.charAt(0).toUpperCase()+mn.slice(1))+'</button><button class="segb" data-act="rushm" data-v="1">›</button></div></div>';
+  h+='<div class="card"><div class="mut small">Zaznaczenia typu „✓” zrobione w odstępie poniżej 2 s – wg osoby wypełniającej checklistę. Służy do weryfikacji na miejscu i rozmowy, nie jako dowód sam w sobie.</div></div>';
+  if(!flag.length)return h+'<div class="card"><h2>✅ Brak sygnałów</h2><div class="mut small">W tym miesiącu nikt nie klikał punktów zbyt szybko'+(R.length?' ('+R.length+' '+plural(R.length,'osoba wypełniała','osoby wypełniały','osób wypełniało')+' checklisty).':'.')+'</div></div>';
+  const col=n=>n>=10?'var(--bad)':n>=4?'#b77900':'var(--mut)';
+  flag.forEach(x=>{
+    h+='<details class="pacc"><summary><b>'+esc(x.name)+'</b><span class="cnt" style="background:'+col(x.fast)+';color:#fff;margin-left:6px">'+x.fast+'</span><span class="mut small" style="margin-left:6px">w '+x.fills+' '+plural(x.fills,'checkliście','checklistach','checklistach')+' · śr. '+x.avg.toFixed(1)+'/checkl.</span></summary>'+
+      '<div class="mut small" style="margin:4px 0 6px">Najczęściej klikane za szybko:</div>'+
+      x.pts.slice(0,8).map(([name,c])=>'<div class="pi"><b>'+c+'×</b> '+esc(name)+'</div>').join('')+
+      '</details>';
+  });
+  if(clean.length)h+='<div class="card"><div class="mut small">Bez sygnałów w tym miesiącu: '+clean.map(x=>esc(x.name)).join(', ')+'.</div></div>';
+  return h+pdfBtn();
+}
 function wasteReal(mk){
   const ends=hist.filter(r=>r.kind==='end'&&!r.abandoned&&(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7)===mk);
   const w={},sold={};ends.forEach(r=>{for(const id in r.waste||{})w[id]=(w[id]||0)+(+r.waste[id]||0);for(const id in r.sales||{})sold[id]=(sold[id]||0)+(+r.sales[id]||0)});
@@ -2036,6 +2060,7 @@ function panelHTML(){
       tileHTML('devs','📱','c3','Aplikacja u pracowników',(()=>{const nm=new Set(Object.values(devs).map(d=>d&&d.name));const n=cfg.staff.filter(x=>nm.has(x)).length;return n+' z '+cfg.staff.length+' ma aplikację'})())+
       tileHTML('salesmgr','🎯','c2','Realizacja celów',(()=>{const R=salesReal(todayStr().slice(0,7)),w=R.rows.filter(x=>x.pctTo!=null);return w.length?'Średnio '+Math.round(w.reduce((a,x)=>a+x.pctTo,0)/w.length)+'% celu do dziś':'Cel dzienny · dzień/noc'})())+
       tileHTML('wastemgr','🗑️','c3','Straty gastro',(()=>{const R=wasteReal(todayStr().slice(0,7));return R.total?R.total+' szt. w tym miesiącu':'Zbiorczy raport strat'})())+
+      tileHTML('rushmgr','⚡','c1','Przeklikiwanie wg osób',(()=>{const n=fastByPerson(todayStr().slice(0,7)).filter(x=>x.fast>0).length;return n?{t:n+' '+plural(n,'osoba do sprawdzenia','osoby do sprawdzenia','osób do sprawdzenia'),r:1}:'Bez sygnałów w tym miesiącu'})())+
       tileHTML('hoursmgr','⏱️','c5','Godziny z grafiku','Do wypłat · Excel, PDF')+
       tileHTML('kudos','🏆','c4','Wyróżnienia',kudPending().length?{t:'Do zatwierdzenia',r:1}:'Tydzień i miesiąc',kudPending().length||'')+
       tileHTML('grafmgr','👥','c1','Grafik','Wklej z Excela, opublikuj')+
@@ -2188,7 +2213,7 @@ function render(){
   const m=$('main'),bar=$('#bar'),prog=$('.prog');
   if(route.name==='form'&&!draft)route={name:'home'};
   if(route.name==='set'&&!cfgEdit)route={name:'home'};
-  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','month','wastemgr','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
+  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','month','wastemgr','rushmgr','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
   if(sync.role==='priv'&&!['home','graf','swap','sch','myhours','mykudos','guide','intro'].concat(isDep()?['exp','expmgr','swapmgr','taskmgr','dtasks','dhist','ddetail','orders']:[]).includes(route.name))route={name:'home'};
   if(isDep()&&route.name==='exp'&&!expBy&&me)expBy=me;
   if(['myhours','mykudos'].includes(route.name)&&(sync.role!=='priv'||!me))route={name:'home'};
@@ -2215,6 +2240,7 @@ function render(){
     case 'summary':m.innerHTML=pdfHead('Podsumowanie tygodnia')+summaryHTML();break;
     case 'month':m.innerHTML=pdfHead('Raport miesięczny')+monthHTML();break;
     case 'wastemgr':m.innerHTML=pdfHead('Straty gastro')+wasteMgrHTML();break;
+    case 'rushmgr':m.innerHTML=pdfHead('Przeklikiwanie wg osób')+rushMgrHTML();break;
     case 'practice':m.innerHTML=practiceHTML();break;
     case 'kudos':m.innerHTML=kudosHTML();break;
     case 'myhours':m.innerHTML=myHoursHTML();break;
@@ -2526,7 +2552,7 @@ document.addEventListener('click',async e=>{
       if(route.name==='dtasks'){cfgEdit=null;go('taskmgr');break}
       if(route.name==='ddetail'){go('dhist');break}
       if(route.name==='sch'&&schMgr){schMgr=false;schDraft=null;go('schmgr');break}
-      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','month','wastemgr','reset','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
+      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','month','wastemgr','rushmgr','reset','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
     case 'home': if(route.name==='set'){if(cfgEdit&&JSON.stringify(cfgEdit)!==JSON.stringify(cfgBase)&&confirm('Masz niezapisane zmiany w ustawieniach. Zapisać je?')){saveCfg();break}cfgEdit=null;setSec=null} go('home'); break;
     case 'hist': go(mgrOpen()?'hist':'lock','panel'); break;
     case 'panel': go(mgrOpen()?'panel':'lock','panel'); break;
@@ -2710,6 +2736,8 @@ document.addEventListener('click',async e=>{
     case 'hoursmgr': if(!mgrOpen())return;hrView=null;go('hoursmgr');break;
     case 'salesmgr': if(!mgrOpen())return;salesMk=null;go('salesmgr');break;
     case 'wastemgr': if(!mgrOpen())return;wasteMk=null;go('wastemgr');break;
+    case 'rushmgr': if(!mgrOpen())return;rushMk=null;go('rushmgr');break;
+    case 'rushm': {const mk=rushMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);rushMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
     case 'wastem': {const mk=wasteMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);wasteMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
     case 'devs': if(!mgrOpen())return;go('devs');break;
     case 'salesm': {const mk=salesMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);salesMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
