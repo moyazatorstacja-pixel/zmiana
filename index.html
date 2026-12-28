@@ -418,7 +418,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='2.9.9',APP_DATE='22.12.2026';
+const APP_VER='3.0',APP_DATE='22.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -1735,7 +1735,58 @@ function devsHTML(){
   return h;
 }
 /* ===== realizacja celów sprzedaży ===== */
-let wasteMk=null,rushMk=null;
+let wasteMk=null,rushMk=null,empSel='',empMk=null;
+/* karta pracownika – wszystko o jednej osobie w jednym miejscu (do rozmowy 1:1) */
+function empStats(name,mk){
+  const inM=r=>(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7)===mk;
+  const rs=hist.filter(r=>!r.practice&&r.done&&inM(r));
+  const mine=rs.filter(r=>r.kind!=='audit'&&r.filler===name);
+  const starts=mine.filter(r=>r.kind==='start').length,ends=mine.filter(r=>r.kind==='end').length;
+  const auds=rs.filter(r=>r.kind==='audit'&&people(r).indexOf(name)>=0).length;
+  const abandoned=mine.filter(r=>r.abandoned).length,late=mine.filter(r=>r.lateFinish).length;
+  let fast=0,lateC=0,gal=0,blk=0,mm=0;mine.forEach(r=>{fast+=fastItems(r).length;lateC+=lateCount(r);gal+=(r.oldPhotos||0)+(r.galBlocked||0);blk+=r.blocked||0;mm+=mismatches(r).length});
+  const sp=salesPerPerson(mk)[name]||null;
+  const hrs=hoursOf(name,mk);
+  const kud=[];Object.values(kudos).forEach(K=>{if(!K||!K.pub||!K.from)return;if(String(K.from).slice(0,7)!==mk)return;(K.items||[]).forEach(it=>{if((it.names||[]).indexOf(name)>=0)kud.push({label:K.label,t:it.t,ic:it.ic})})});
+  return {fills:mine.length,starts,ends,auds,abandoned,late,fast,lateC,gal,blk,mm,sp,hrs,kud};
+}
+function empCardHTML(){
+  const mk=empMk||todayStr().slice(0,7),y=+mk.slice(0,4),m=+mk.slice(5)-1,mn=new Date(y,m,1).toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
+  const staff=cfg.staff||[];const name=staff.indexOf(empSel)>=0?empSel:(staff[0]||'');
+  let h='<div class="card noprint"><label class="fld" style="margin-top:0">Pracownik<select data-empsel="1">'+staff.map(n=>'<option value="'+esc(n)+'"'+(n===name?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>'+
+    '<div class="seg" style="margin-top:10px"><button class="segb" data-act="empm" data-v="-1">‹</button><button class="segb on" style="flex:3">'+esc(mn.charAt(0).toUpperCase()+mn.slice(1))+'</button><button class="segb" data-act="empm" data-v="1">›</button></div></div>';
+  if(!name)return h+'<div class="card mut">Brak pracowników. Dodaj ich w Ustawieniach.</div>';
+  const S=empStats(name,mk),col=p=>p==null?'#6b7280':p>=100?'var(--ok)':p>=85?'#b77900':'var(--bad)';
+  h+='<div class="phead"><b>'+esc(name)+'</b><div class="small">'+esc(mn)+'</div></div>';
+  // checklisty
+  h+='<div class="card"><h2>📋 Checklisty</h2>'+
+    '<div class="row"><div class="lbl">Wypełnione (przyjęcia / zdania)</div><b>'+S.starts+' / '+S.ends+'</b></div>'+
+    (S.auds?'<div class="row"><div class="lbl">Audyty Caffe MOYA</div><b>'+S.auds+'</b></div>':'')+
+    (S.abandoned?'<div class="row"><div class="lbl" style="color:var(--bad)">Nieukończone w czasie</div><b style="color:var(--bad)">'+S.abandoned+'</b></div>':'')+
+    (S.late?'<div class="row"><div class="lbl" style="color:#b77900">Zakończone po oknie czasowym</div><b>'+S.late+'</b></div>':'')+'</div>';
+  // rzetelność
+  const clean=!(S.fast+S.lateC+S.gal+S.blk+S.mm);
+  h+='<div class="card"><h2>🤝 Rzetelność</h2>'+(clean?'<div class="pi okc">✅ Bez uwag kontrolnych – wszystko rzetelnie.</div>':
+    [['⚡ Szybkie odklikiwanie (poniżej 2 s)',S.fast],['📷 Zdjęcia kontrolne po czasie',S.lateC],['🖼️ Próby zdjęć z galerii',S.gal],['🚫 Przeklikiwanie (poniżej progu)',S.blk],['🔴 Niezgodności (OK, a stan zły)',S.mm]].filter(x=>x[1]).map(x=>'<div class="row"><div class="lbl">'+x[0]+'</div><b style="color:var(--bad)">'+x[1]+'</b></div>').join(''))+
+    '<div class="mut small" style="margin-top:6px">Sygnał do weryfikacji na miejscu, nie dowód sam w sobie.</div></div>';
+  // sprzedaż
+  if(cfg.goals.length){h+='<div class="card"><h2>🎯 Sprzedaż</h2>';
+    if(S.sp){let gs=0,ss=0;cfg.goals.forEach(g=>{gs+=S.sp.goal[g.id]||0;ss+=S.sp.sold[g.id]||0});const pc=gs?Math.round(ss/gs*100):null;
+      h+='<div class="row"><div class="lbl">Wykonanie celu (jego część)</div><b style="color:'+col(pc)+'">'+(pc==null?'–':pc+'%')+'</b></div>'+
+        '<table class="ht"><tr><th>Produkt</th><th>Sprzedał</th><th>Cel</th><th>%</th></tr>'+cfg.goals.map(g=>{const sv=S.sp.sold[g.id]||0,gg=S.sp.goal[g.id]||0,pp=gg?Math.round(sv/gg*100):null;return '<tr><td>'+esc(g.name)+'</td><td>'+sv+'</td><td>'+gg+'</td><td style="color:'+col(pp)+';font-weight:800">'+(pp==null?'–':pp+'%')+'</td></tr>'}).join('')+'</table>';
+    }else h+='<div class="mut small">Brak danych sprzedaży w tym miesiącu.</div>';
+    h+='</div>';}
+  // godziny
+  if(S.hrs){const o=S.hrs;h+='<div class="card"><h2>⏱️ Godziny z grafiku</h2>'+
+    '<div class="row"><div class="lbl">Łącznie</div><b>'+o.h+' h</b></div>'+
+    '<div class="row"><div class="lbl">Zmiany ☀️ dzień / 🌙 noc</div><b>'+o.d+' / '+o.n+'</b></div>'+
+    '<div class="row"><div class="lbl">Pora nocna</div><b>'+o.night+' h</b></div>'+
+    ((o.sun||o.hol)?'<div class="row"><div class="lbl">Niedziele / święta</div><b>'+o.sun+' h / '+o.hol+' h</b></div>':'')+
+    (o.u?'<div class="row"><div class="lbl">Urlop</div><b>'+o.u+' dni</b></div>':'')+'</div>';}
+  // wyróżnienia
+  h+='<div class="card"><h2>🏅 Wyróżnienia</h2>'+(S.kud.length?S.kud.map(k=>'<div class="pi">'+(k.ic||'🏅')+' <b>'+esc(k.t)+'</b> <span class="mut small">· '+esc(k.label)+'</span></div>').join(''):'<div class="mut small">Brak w tym miesiącu.</div>')+'</div>';
+  return h+pdfBtn();
+}
 /* przeklikiwanie wg osób: kto i które punkty najczęściej klika <2 s */
 function fastByPerson(mk){
   const inM=r=>(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7)===mk;
@@ -2066,6 +2117,7 @@ function panelHTML(){
       tileHTML('devs','📱','c3','Aplikacja u pracowników',(()=>{const nm=new Set(Object.values(devs).map(d=>d&&d.name));const n=cfg.staff.filter(x=>nm.has(x)).length;return n+' z '+cfg.staff.length+' ma aplikację'})())+
       tileHTML('salesmgr','🎯','c2','Realizacja celów',(()=>{const R=salesReal(todayStr().slice(0,7)),w=R.rows.filter(x=>x.pctTo!=null);return w.length?'Średnio '+Math.round(w.reduce((a,x)=>a+x.pctTo,0)/w.length)+'% celu do dziś':'Cel dzienny · dzień/noc'})())+
       tileHTML('wastemgr','🗑️','c3','Straty gastro',(()=>{const R=wasteReal(todayStr().slice(0,7));return R.total?R.total+' szt. w tym miesiącu':'Zbiorczy raport strat'})())+
+      tileHTML('empcard','👤','c7','Karta pracownika','Wszystko o 1 osobie – do rozmowy')+
       tileHTML('rushmgr','⚡','c1','Przeklikiwanie wg osób',(()=>{const n=fastByPerson(todayStr().slice(0,7)).filter(x=>x.fast>0).length;return n?{t:n+' '+plural(n,'osoba do sprawdzenia','osoby do sprawdzenia','osób do sprawdzenia'),r:1}:'Bez sygnałów w tym miesiącu'})())+
       tileHTML('hoursmgr','⏱️','c5','Godziny z grafiku','Do wypłat · Excel, PDF')+
       tileHTML('kudos','🏆','c4','Wyróżnienia',kudPending().length?{t:'Do zatwierdzenia',r:1}:'Tydzień i miesiąc',kudPending().length||'')+
@@ -2221,7 +2273,7 @@ function render(){
   if(route.name==='form'&&!draft)route={name:'home'};
   if(sync.role==='staff'&&route.name==='sch')route={name:'home'};
   if(route.name==='set'&&!cfgEdit)route={name:'home'};
-  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','month','wastemgr','rushmgr','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
+  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','month','wastemgr','rushmgr','empcard','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
   if(sync.role==='priv'&&!['home','graf','swap','sch','myhours','mykudos','guide','intro'].concat(isDep()?['exp','expmgr','swapmgr','taskmgr','dtasks','dhist','ddetail','orders']:[]).includes(route.name))route={name:'home'};
   if(isDep()&&route.name==='exp'&&!expBy&&me)expBy=me;
   if(['myhours','mykudos'].includes(route.name)&&(sync.role!=='priv'||!me))route={name:'home'};
@@ -2249,6 +2301,7 @@ function render(){
     case 'month':m.innerHTML=pdfHead('Raport miesięczny')+monthHTML();break;
     case 'wastemgr':m.innerHTML=pdfHead('Straty gastro')+wasteMgrHTML();break;
     case 'rushmgr':m.innerHTML=pdfHead('Przeklikiwanie wg osób')+rushMgrHTML();break;
+    case 'empcard':m.innerHTML=pdfHead('Karta pracownika')+empCardHTML();break;
     case 'practice':m.innerHTML=practiceHTML();break;
     case 'kudos':m.innerHTML=kudosHTML();break;
     case 'myhours':m.innerHTML=myHoursHTML();break;
@@ -2560,7 +2613,7 @@ document.addEventListener('click',async e=>{
       if(route.name==='dtasks'){cfgEdit=null;go('taskmgr');break}
       if(route.name==='ddetail'){go('dhist');break}
       if(route.name==='sch'&&schMgr){schMgr=false;schDraft=null;go('schmgr');break}
-      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','month','wastemgr','rushmgr','reset','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
+      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','month','wastemgr','rushmgr','empcard','reset','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
     case 'home': if(route.name==='set'){if(cfgEdit&&JSON.stringify(cfgEdit)!==JSON.stringify(cfgBase)&&confirm('Masz niezapisane zmiany w ustawieniach. Zapisać je?')){saveCfg();break}cfgEdit=null;setSec=null} go('home'); break;
     case 'hist': go(mgrOpen()?'hist':'lock','panel'); break;
     case 'panel': go(mgrOpen()?'panel':'lock','panel'); break;
@@ -2747,6 +2800,8 @@ document.addEventListener('click',async e=>{
     case 'devunrevoke': {if(!mgrOpen())return;const id=b.dataset.id;cfg.revoked=(cfg.revoked||[]).filter(x=>x!==id);LS.set('pz_cfg',cfg);doSync();render();break}
     case 'wastemgr': if(!mgrOpen())return;wasteMk=null;go('wastemgr');break;
     case 'rushmgr': if(!mgrOpen())return;rushMk=null;go('rushmgr');break;
+    case 'empcard': if(!mgrOpen())return;empMk=null;go('empcard');break;
+    case 'empm': {const mk=empMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);empMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
     case 'rushm': {const mk=rushMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);rushMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
     case 'wastem': {const mk=wasteMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);wasteMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
     case 'devs': if(!mgrOpen())return;go('devs');break;
@@ -2940,6 +2995,7 @@ document.addEventListener('change',e=>{
   if(route.name==='set'&&ds.itminph!==undefined&&cfgEdit){const [si,ii]=ds.itminph.split('.').map(Number),it=cfgEdit.lists[editTab][si].items[ii];it.minPh=Math.max(1,Math.min(4,+t.value||1));return}
   if(route.name==='set'&&ds.it!==undefined&&ds.f==='type'){render();return}
   if(route.name==='set'&&(ds.goal!==undefined&&ds.f==='day'||ds.cfg==='goalSplit')){render();return}
+  if(ds.empsel){empSel=t.value;render();return}
   if(ds.expby){expBy=t.value;expEdit=null;expKeep=null;render();return}
   if(ds.grmine){grMine=t.value;render();return}
   if(ds.schby){schBy=t.value;schDraft=null;render();return}
