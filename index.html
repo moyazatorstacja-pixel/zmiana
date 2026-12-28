@@ -182,6 +182,7 @@ textarea,input,select{border-radius:12px;font-size:17px}
 .hi{box-shadow:none;border:1px solid var(--line);border-radius:14px}
 /* ekran główny */
 .hello{margin:6px 4px 14px}
+.sgoal{padding:8px 0;border-top:1px solid var(--line,#e6e8ee)}.sgoal:first-of-type{border-top:0}.slbl{margin-bottom:4px}.pacc{border:1px solid var(--line,#e6e8ee);border-radius:10px;padding:8px 10px;margin-top:8px}.pacc summary{cursor:pointer;list-style:none}.pacc summary::-webkit-details-marker{display:none}
 .intro{text-align:center;padding:26px 20px 18px}.intro .ib{font-size:52px;line-height:1;margin-bottom:10px}.intro h2{justify-content:center;font-size:22px}.intro .it{text-align:left;line-height:1.55;font-size:16px;margin-top:8px}.idots{display:flex;gap:6px;justify-content:center;margin-top:18px}.idots i{width:8px;height:8px;border-radius:50%;background:#d5dbe5}.idots i.on{background:var(--asphalt,#1f2a37);width:22px;border-radius:4px}
 .hello b{display:block;font-size:27px;line-height:1.15;font-weight:700;color:var(--asphalt)}
 .hello span{color:var(--mut);font-size:16px}
@@ -417,7 +418,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='2.8.1',APP_DATE='22.12.2026';
+const APP_VER='2.9.4',APP_DATE='22.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -462,8 +463,11 @@ const nextMonth=()=>{const d=new Date();return d.getMonth()===11?{y:d.getFullYea
 const monthName=v=>new Date(v.y,v.m,1).toLocaleString('pl-PL',{month:'long',year:'numeric'});
 const daysIn=v=>new Date(v.y,v.m+1,0).getDate();
 const isWe=(v,d)=>{const w=new Date(v.y,v.m,d).getDay();return w===0||w===6};
-const schIsOpen=()=>new Date().getDate()<=20;
-const schDeadline=()=>{const d=new Date();return '20.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear()};
+/* ROLUJĄCE OKNO PROPOZYCJI: do 20. zbieramy na miesiąc M+1; po 20. okno M+1 zamknięte, otwiera się M+2 (termin 20. następnego miesiąca) */
+const schTarget=()=>{const d=new Date(),m=d.getMonth()+(d.getDate()<=20?1:2);return{y:d.getFullYear()+Math.floor(m/12),m:((m%12)+12)%12}};
+const schLeft=()=>{const d=new Date(),t=new Date(d.getFullYear(),d.getMonth(),d.getDate()),dl=d.getDate()<=20?new Date(d.getFullYear(),d.getMonth(),20):new Date(d.getFullYear(),d.getMonth()+1,20);return Math.round((dl-t)/864e5)};
+const schIsOpen=()=>true;
+const schDeadline=()=>{const d=new Date(),dl=d.getDate()<=20?new Date(d.getFullYear(),d.getMonth(),20):new Date(d.getFullYear(),d.getMonth()+1,20);return '20.'+String(dl.getMonth()+1).padStart(2,'0')+'.'+dl.getFullYear()};
 let audits=LS.get('pz_audit',{});
 const saveAudits=()=>LS.set('pz_audit',audits);
 const weekKey=ds=>{const x=new Date(ds+'T12:00');x.setDate(x.getDate()-(x.getDay()+6)%7);return dstr(x)};
@@ -595,16 +599,18 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 const dstr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const todayStr=()=>dstr(new Date());
 const fmtD=ds=>{const [y,m,d]=String(ds).split('-');return d+'.'+m+'.'+y};
-const dueExps=()=>exps.filter(e=>!e.done&&e.date<=todayStr()).sort((a,b)=>a.date<b.date?-1:1);
+const dueExps=()=>exps.filter(e=>!e.done&&e.date<todayStr()).sort((a,b)=>a.date<b.date?-1:1);
+/* produkty ważne jeszcze dziś do północy – pokazywane nocnej zmianie przy przejęciu jako info (sprzedawać do 24:00) */
+const tonightExps=()=>exps.filter(e=>!e.done&&e.date===todayStr()).sort((a,b)=>a.name.localeCompare(b.name,'pl'));
 const daysTo=ds=>Math.round((new Date(ds+'T00:00')-new Date(todayStr()+'T00:00'))/864e5);
 const soonExps=()=>{const n=cfg.expWarn==null?10:cfg.expWarn;return exps.filter(e=>!e.done&&e.date>todayStr()&&daysTo(e.date)<=n).sort((a,b)=>a.date<b.date?-1:1)};
 const secsOf=r=>r.sections||[];
 const rndOf=r=>r.randomPhoto||[];
 const people=r=>[r.filler,r.partner,r.third].filter(Boolean);
 const visItems=(r,s)=>s.items.filter(it=>!it.when||it.when==='both'||it.when===r.shift);
-const isDone=v=>!!v&&(v.s==='ok'||v.s==='bad');
+const isDone=(v,it)=>!!v&&(v.s==='bad'||(v.s==='ok'&&(!it||it.type!=='photo'||(v.photos||[]).length>=(it.minPh||1))));
 /* przejście do następnego niezaznaczonego punktu */
-function nextOpenKey(after){const ks=[],all=[];eachItem(draft,(s,it,k,v)=>{all.push(k);if(!isDone(v))ks.push(k)});if(!ks.length)return null;
+function nextOpenKey(after){const ks=[],all=[];eachItem(draft,(s,it,k,v)=>{all.push(k);if(!isDone(v,it))ks.push(k)});if(!ks.length)return null;
   if(after){const pos=all.indexOf(after);return ks.find(k=>all.indexOf(k)>pos)||ks[0]}return ks[0]}
 function goNextPt(after,quiet){const k=nextOpenKey(after);if(!k){if(!quiet)toast('Wszystko zaznaczone – możesz zakończyć 👍');return}
   const el=$('[data-row="'+k+'"]');if(!el)return;el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
@@ -615,7 +621,7 @@ function findItem(r,k){const [sid,iid]=k.split('.');const s=secsOf(r).find(x=>x.
 function rangeTxt(it){const a=it.min,b=it.max;if(a!=null&&b!=null)return a===b?String(a):(a<0||b<0)?'od '+a+' do '+b:a+'–'+b;if(a!=null)return '≥ '+a;if(b!=null)return '≤ '+b;return ''}
 
 function stats(r){let ok=0,bad=0,total=0;eachItem(r,(s,it,k,v)=>{total++;if(v&&v.s==='ok')ok++;else if(v&&v.s==='bad')bad++});return{ok,bad,total,none:total-ok-bad}}
-function secDone(r,s){return visItems(r,s).filter(it=>isDone(r.items[s.id+'.'+it.id])).length}
+function secDone(r,s){return visItems(r,s).filter(it=>isDone(r.items[s.id+'.'+it.id],it)).length}
 const FUN=[["c", "✨", "Świetnie Ci dziś idzie!"], ["c", "💪", "Dziś wyglądasz świetnie – serio."], ["c", "😊", "Uśmiech to najlepsza promocja dnia."], ["c", "✨", "Dzięki, że dbasz o stację!"], ["c", "💪", "Czysta stacja = zadowoleni klienci. Dobra robota!"], ["c", "😊", "Pamiętaj o wodzie i krótkiej przerwie."], ["c", "✨", "Najlepszy zespół na tej trasie – bez dwóch zdań."], ["c", "💪", "Każdy klient wychodzi stąd w lepszym humorze. To Twoja zasługa."], ["c", "😊", "Ta zmiana będzie dobra. Czuję to."], ["c", "✨", "Dobra zmiana zaczyna się od dobrego przekazania. Dzięki!"], ["c", "💪", "Dziś jest dobry dzień, żeby zrobić komuś dzień lepszym."], ["c", "😊", "Mały cel na dziś: każdemu klientowi zaproponuj coś do kawy."], ["c", "✨", "Zauważ klienta, zanim podejdzie do kasy – to robi wrażenie."], ["c", "💪", "Noc jest krótsza, gdy jest dobra ekipa. Powodzenia!"], ["c", "😊", "Pierwsza kawa zmiany jest najważniejsza 😉"], ["c", "✨", "Masz to! Spokojnie, krok po kroku."], ["c", "💪", "Twoja praca naprawdę ma znaczenie – dzięki!"], ["c", "😊", "Profesjonalizm w każdym calu. Tak trzymaj!"], ["c", "✨", "Klienci wracają tam, gdzie ktoś się do nich uśmiechnął."], ["c", "💪", "Dobrze, że jesteś dziś na zmianie."], ["c", "😊", "Każdy dobrze zrobiony punkt to mniej pracy dla kolejnej zmiany. Szacun!"], ["c", "✨", "Jesteś wizytówką tej stacji – i to bardzo dobrą."], ["c", "💪", "Jeden uśmiech potrafi uratować komuś cały poranek."], ["c", "😊", "Dzięki za rzetelność – to widać!"], ["c", "✨", "Dzisiaj Ty rządzisz – w granicach regulaminu 😉"], ["c", "💪", "Spokój, uśmiech i kawa – przepis na dobrą zmianę."], ["c", "😊", "Wierzę w Ciebie bardziej niż w poniedziałkową kawę."], ["c", "✨", "Dobra robota nie zawsze jest głośna. Ale zawsze ją widać."], ["c", "💪", "Zrób dziś coś, z czego będziesz zadowolony/a jutro."], ["c", "😊", "Najlepsza obsługa to ta, którą klient pamięta z uśmiechem."], ["c", "✨", "Nie musisz być idealny/a – wystarczy, że jesteś rzetelny/a."], ["c", "💪", "Zespół jest mocny tak, jak jego najlepsze przekazanie zmiany."], ["c", "😊", "Dzięki, że trzymasz poziom!"], ["c", "✨", "Ktoś dziś dojedzie bezpieczniej, bo tu wszystko działa. Dzięki!"], ["c", "💪", "Masz dziś dobrą energię – wykorzystaj ją!"], ["c", "😊", "Dobra zmiana to taka, po której jest czym się pochwalić."], ["c", "✨", "Klient może zapomnieć, co kupił, ale nie zapomni, jak go obsłużono."], ["c", "💪", "Ty + kawa = niepokonany duet."], ["c", "😊", "Czystość, porządek, uśmiech – i wszystko jasne!"], ["c", "✨", "Dzięki, że nie zostawiasz niczego „na później”."], ["c", "💪", "Każdy kolejny dzień to kolejna szansa na najlepszą zmianę w miesiącu."], ["c", "😊", "Wyglądasz na kogoś, kto dziś wszystko ogarnie."], ["c", "✨", "Przerwa też jest częścią pracy. Pamiętaj o niej."], ["c", "💪", "Dobra zmiana zaczyna się od dobrego nastawienia. Twoje jest świetne!"], ["c", "😊", "Kolejna zmiana, kolejna okazja, żeby było jeszcze lepiej."], ["c", "✨", "Nawet najdłuższa noc kiedyś się kończy. Dasz radę!"], ["c", "💪", "Kto rano wstaje, ten… już tu jest. Brawo!"], ["c", "😊", "Twoja dokładność to czyjś spokojny dzień."], ["c", "✨", "Dziękuję, że jesteś częścią tego zespołu."], ["c", "💪", "Bądź dziś dla siebie tak miły/a, jak dla klientów."], ["c", "😊", "To będzie zmiana bez wpadek. Trzymam kciuki!"], ["c", "✨", "Szybko i dokładnie – dokładnie tak, jak lubimy."], ["c", "💪", "Twój uśmiech jest lepszy niż jakakolwiek reklama."], ["c", "😊", "Dobra organizacja to połowa sukcesu. Druga połowa to Ty."], ["c", "✨", "Ktoś musi być najlepszy na tej zmianie. Może dziś Ty?"], ["c", "💪", "Stacja w dobrych rękach – czyli Twoich."], ["c", "😊", "Krok po kroku, punkt po punkcie – i gotowe!"], ["j", "😄", "Co mówi kawa do mleka? – Bez ciebie jestem czarną rozpaczą."], ["j", "😄", "Nocna zmiana to moment, w którym to kawa pije Ciebie."], ["j", "😄", "Najlepsze cardio? Szukanie rolki do kasy, gdy w kolejce stoi sześć osób."], ["j", "😄", "Hot dog o 3 w nocy to nie przekąska. To strategia."], ["j", "😄", "– Do pełna! – Pan czy bak? 😉"], ["j", "😄", "Dlaczego dystrybutor jest taki spokojny? Bo ma wszystko pod kontrolą… pistoletu."], ["j", "😄", "Kawa nie zadaje pytań. Kawa rozumie."], ["j", "😄", "Mój plan na dziś: 1) kawa, 2) uśmiech, 3) wróć do punktu 1."], ["j", "😄", "Nie ma złej pogody – są tylko klienci, którzy bardzo chcą kawy."], ["j", "😄", "Ekspres też ma gorsze dni. Dlatego trzeba go dobrze traktować i myć 😉"], ["j", "😄", "Jak nazywa się kawa z mlekiem dla krowy? – Muuuchiato."], ["j", "😄", "Jak nazywa się dinozaur, który pije dużo kawy? – Kofeinozaur."], ["j", "😄", "Jaka jest ulubiona muzyka grilla do hot dogów? – Rock and roller."], ["j", "😄", "Dlaczego ślimak nie pracuje na stacji? Bo nie zdążyłby nawet z przyjęciem zmiany."], ["j", "😄", "Co ma wspólnego dobry pracownik i kawa? Jedno i drugie stawia na nogi."], ["j", "😄", "Dlaczego kasa fiskalna jest zawsze szczera? Bo wszystko drukuje czarno na białym."], ["j", "😄", "Kawa bez cukru jest jak poniedziałek – niby się da, ale po co?"], ["j", "😄", "Poniedziałek: dzień, w którym kawa pracuje na dwie zmiany."], ["j", "😄", "Dobra zmiana to taka, po której nawet mop jest zadowolony."], ["j", "😄", "Mój ulubiony sport? Biegi przełajowe między kasą a ekspresem."], ["j", "😄", "Dlaczego latarnia jest taka pewna siebie? Bo zawsze świeci przykładem."], ["j", "😄", "Co mówi koc do kanapy, gdy jesteś na nocnej zmianie? – Tęsknię."], ["j", "😄", "Co mówi jeden magnes do drugiego? – Coś mnie do ciebie przyciąga."], ["j", "😄", "Dlaczego matematyk boi się lasu? Bo tam są pierwiastki."], ["j", "😄", "Co mówi zero do ósemki? – Fajny pasek!"], ["j", "😄", "Jaki jest ulubiony owoc żołnierza? – Granat."], ["j", "😄", "Ilu informatyków trzeba do wymiany żarówki? Ani jednego – to problem sprzętowy."], ["j", "😄", "Dlaczego podręcznik do matematyki jest smutny? Bo ma za dużo problemów."], ["j", "😄", "Jak się nazywa owca bez nóg? – Chmurka."], ["j", "😄", "Co robi informatyk na plaży? – Surfuje."], ["j", "😄", "Co mówi ocean do plaży? Nic, tylko macha."], ["j", "😄", "Dlaczego zegar poszedł do psychologa? Bo czuł, że czas mu ucieka."], ["j", "😄", "Dlaczego kurczak przeszedł przez ulicę? Bo po drugiej stronie była promocja na hot dogi."], ["j", "😄", "Klient: „Poproszę kawę bez śmietanki”. Barista: „Śmietanki akurat nie mamy – może być bez mleka?”"], ["j", "😄", "Bateria telefonu o 4:00 w nocy: „Rozumiem cię, też jestem na wyczerpaniu”."], ["j", "😄", "Dlaczego bułka do hot doga nigdy się nie kłóci? Bo zawsze trzyma stronę parówki."], ["j", "😄", "Najkrótszy horror nocnej zmiany: „Skończyły się kubki”."], ["j", "😄", "Kawa – bo dorośli też potrzebują napoju na dobry humor."], ["j", "😄", "Gdyby ziewanie było dyscypliną olimpijską, nocna zmiana miałaby złoto."], ["j", "😄", "Optymista: szklanka do połowy pełna. Pesymista: do połowy pusta. Pracownik stacji: czas zatankować do pełna."], ["j", "😄", "– Szefie, mogę wyjść wcześniej? – Możesz. Zaraz po checkliście 😉"], ["j", "😄", "Dlaczego parówka zawsze się spieszy? Bo jest w bułce i nie chce się spóźnić na hot doga."], ["j", "😄", "Najlepszy alarm w telefonie? Zapach świeżo zaparzonej kawy."], ["j", "😄", "Moja motywacja rano ładuje się wolniej niż telefon na starym kablu."], ["j", "😄", "Kto sprząta podjazd o świcie, ten widzi wschód słońca pierwszy. Bonus!"], ["f", "☕", "„Espresso” po włosku znaczy mniej więcej „wyciśnięte”."], ["f", "☕", "„Latte” po włosku to po prostu „mleko”."], ["f", "☕", "Nazwa cappuccino pochodzi od koloru habitów zakonników kapucynów."], ["f", "🫘", "Ziarna kawy to tak naprawdę pestki owoców kawowca."], ["f", "☕", "Za ojczyznę kawy uważa się Etiopię – według legendy odkrył ją pasterz Kaldi, gdy jego kozy po zjedzeniu owoców nie mogły zasnąć."], ["f", "☕", "Dwa najpopularniejsze gatunki kawy to arabika i robusta. Robusta ma w sobie więcej kofeiny."], ["f", "☕", "Słowo „kawa” trafiło do nas przez turecki „kahve”, a ten wywodzi się z arabskiego „qahwa”."], ["f", "🌿", "Kofeina chroni roślinę – działa jak naturalny środek odstraszający owady."], ["f", "🍵", "Herbata jest uważana za najczęściej pity napój na świecie zaraz po wodzie."], ["f", "⛽", "Pierwszą „stacją paliw” była apteka w Wiesloch – w 1888 r. Bertha Benz kupiła tam benzynę podczas pierwszej dalekiej podróży samochodem."], ["f", "⛽", "Liczba oktanowa nie mówi o „mocy” paliwa, tylko o jego odporności na spalanie stukowe."], ["f", "🛢️", "Olej napędowy to „diesel” od nazwiska wynalazcy silnika – Rudolfa Diesla."], ["f", "🥜", "Na wystawie w Paryżu w 1900 r. silnik Diesla pokazano w wersji zasilanej olejem arachidowym."], ["f", "🚗", "Pierwszy samochód z silnikiem spalinowym to Benz Patent-Motorwagen z 1886 roku."], ["f", "🔥", "LPG to mieszanina propanu i butanu."], ["f", "💧", "AdBlue to wodny roztwór mocznika (32,5%), który pomaga ograniczać emisję tlenków azotu z silników diesla."], ["f", "🦺", "Trzypunktowe pasy bezpieczeństwa wymyślił w Volvo Nils Bohlin (1959). Firma udostępniła patent innym producentom."], ["f", "🌧️", "Wycieraczki samochodowe wynalazła kobieta – Mary Anderson, na początku XX wieku."], ["f", "🚦", "Pierwsza sygnalizacja świetlna stanęła w Londynie w 1868 r. – była zasilana gazem."], ["f", "🚲", "Pneumatyczną (napompowaną) oponę spopularyzował John Dunlop – najpierw do roweru swojego syna."], ["f", "🔊", "Dźwięk w powietrzu porusza się z prędkością ok. 343 m/s (ok. 1235 km/h)."], ["f", "🌭", "W USA hot dog ma swoje święto – National Hot Dog Day, obchodzony w lipcu."], ["f", "🍕", "Według popularnej historii pizza Margherita została nazwana na cześć włoskiej królowej Małgorzaty."], ["f", "🍅", "Botanicznie pomidor jest owocem."], ["f", "🍌", "Botanicznie banan jest jagodą, a truskawka – nie."], ["f", "🥕", "Dawniej marchew bywała głównie fioletowa lub żółta. Pomarańczowa upowszechniła się dzięki holenderskim hodowcom."], ["f", "🥔", "Ziemniaki pochodzą z Ameryki Południowej."], ["f", "🍯", "Dobrze przechowywany miód praktycznie się nie psuje."], ["f", "🍫", "Czekolada jest szkodliwa dla psów – zawiera teobrominę."], ["f", "🧂", "Sól kuchenna to chlorek sodu."], ["f", "🍩", "Tłusty czwartek to w Polsce dzień, w którym zjada się najwięcej pączków w roku."], ["f", "🧀", "Ser gouda pochodzi z Holandii – nazwę wziął od miasta Gouda."], ["f", "🐙", "Ośmiornica ma trzy serca."], ["f", "🦩", "Flamingi są różowe przez to, co jedzą."], ["f", "🐘", "Słonie nie potrafią skakać."], ["f", "🦒", "Żyrafa ma w szyi tyle samo kręgów co człowiek – siedem."], ["f", "🦈", "Rekiny pływały w oceanach, zanim na Ziemi pojawiły się drzewa."], ["f", "🐨", "Koale potrafią spać nawet 18–22 godziny na dobę."], ["f", "🦦", "Wydry morskie często śpią, trzymając się za łapy, żeby nie odpłynąć od siebie."], ["f", "🐬", "Delfiny śpią „połową mózgu” – jedna półkula odpoczywa, druga czuwa."], ["f", "🐦", "Kolibry potrafią latać do tyłu."], ["f", "🦉", "Sowy nie obracają oczami – za to głowę potrafią obrócić aż o ok. 270°."], ["f", "🐆", "Gepard jest najszybszym zwierzęciem lądowym."], ["f", "🦅", "Sokół wędrowny w locie nurkowym przekracza 300 km/h."], ["f", "🐝", "Pszczoły „tańczą”, żeby pokazać innym, gdzie jest pożywienie."], ["f", "🐄", "Żołądek krowy składa się z czterech komór."], ["f", "🐕", "Psy potrafią zrozumieć, gdy człowiek wskazuje coś palcem – większość zwierząt tego nie umie."], ["f", "🦬", "Żubr jest najcięższym lądowym ssakiem Europy."], ["f", "🗼", "Latem wieża Eiffla jest o kilkanaście centymetrów wyższa – metal rozszerza się od ciepła."], ["f", "⏱️", "Najkrótsza wojna w historii (Wielka Brytania – Zanzibar, 1896) trwała mniej niż godzinę."], ["f", "☀️", "Światło ze Słońca leci do Ziemi ok. 8 minut."], ["f", "🌙", "Księżyc co roku oddala się od Ziemi o ok. 3,8 cm."], ["f", "🪐", "Na Wenus doba trwa dłużej niż cały rok."], ["f", "🔴", "Zachody słońca na Marsie mają niebieskawy kolor."], ["f", "🌍", "Woda pokrywa ok. 71% powierzchni Ziemi."], ["f", "💎", "Diament i grafit (ten z ołówka) to ten sam pierwiastek – węgiel."], ["f", "🦴", "Dorosły człowiek ma 206 kości."], ["f", "💅", "Paznokcie u rąk rosną szybciej niż u nóg."], ["f", "🧠", "Mózg zużywa ok. 20% energii całego organizmu."], ["f", "🥱", "Ziewanie jest zaraźliwe – często wystarczy o nim przeczytać… 😉"], ["f", "🧊", "Kostka Rubika ma ponad 43 tryliony możliwych ułożeń."], ["f", "🔬", "Maria Skłodowska-Curie jako jedyna osoba dostała Nagrodę Nobla w dwóch różnych dziedzinach nauk ścisłych – fizyce i chemii."], ["f", "⛰️", "Najwyższy szczyt Polski to Rysy – 2499 m n.p.m."], ["f", "🏞️", "Wisła jest najdłuższą rzeką Polski – ma ponad 1000 km."], ["f", "🌊", "Bałtyk jest znacznie mniej słony niż ocean."], ["f", "⛏️", "Kopalnia soli w Wieliczce trafiła na pierwszą listę światowego dziedzictwa UNESCO w 1978 roku."], ["f", "🕊️", "Bardzo duża część wszystkich bocianów białych na świecie gniazduje w Polsce."], ["f", "⌨️", "Układ klawiatury QWERTY powstał z myślą o maszynach do pisania."], ["f", "📱", "Pierwszy SMS wysłano w 1992 roku. Brzmiał: „Merry Christmas”."], ["f", "😀", "Słowo „emoji” pochodzi z języka japońskiego."], ["f", "🏷️", "Pierwszym produktem zeskanowanym kodem kreskowym w sklepie była paczka gumy do żucia (USA, 1974)."]];
 /* losowanie bez powtórzeń – cała baza, zanim cokolwiek się powtórzy */
 function nextFun(){
@@ -647,6 +653,13 @@ function randInfo(r){
   }).filter(x=>x.v.s||(r.req&&r.req[x.k]));
 }
 const lateCount=r=>randInfo(r).filter(x=>x.late).length;
+/* punkty zaznaczone zbyt szybko (gap < FAST_GAP) – bez punktów ze zdjęciem i liczbowych */
+function fastItems(r){
+  const arr=[];eachItem(r,(s,it,k,v)=>{if(v&&v.s==='ok'&&it.type==='check'&&!(v.photos&&v.photos.length)&&v.t)arr.push({k,t:v.t,name:it.t,sec:s.t,icon:s.icon||''})});
+  arr.sort((a,b)=>a.t-b.t);const out=[];
+  for(let i=1;i<arr.length;i++){const g=arr[i].t-arr[i-1].t;if(g<FAST_GAP)out.push(Object.assign({gap:g},arr[i]))}
+  return out;
+}
 function ctrlPhotos(r){let n=0;eachItem(r,(s,it,k,v)=>{if((it.type==='photo'||rndOf(r).includes(k))&&v&&(v.photos||[]).length)n++});return n}
 function prevEndFor(t){const pk=prevShiftKey(shiftKeyAt(t));return hist.find(x=>x.kind==='end'&&!x.abandoned&&x.done<=t&&(x.shiftKey?x.shiftKey===pk:t-x.done<4*3600e3))||null}
 const WIN_TXT={end:'6:00–7:00 i 18:00–19:00',start:'7:00–8:00 i 19:00–20:00'};
@@ -691,7 +704,7 @@ function problems(r){
   return out;
 }
 function values(r){const out=[];eachItem(r,(s,it,k,v)=>{if(it.type==='value'&&v&&v.val!=null&&v.val!=='')out.push(it.t+': '+v.val+' '+(it.unit||'')+(v.s==='bad'?' ❗':''))});return out}
-function unchecked(r){const out=[];eachItem(r,(s,it,k,v)=>{if(!isDone(v))out.push(s.t+': '+it.t)});return out}
+function unchecked(r){const out=[];eachItem(r,(s,it,k,v)=>{if(!isDone(v,it))out.push(s.t+': '+it.t)});return out}
 function allPhotos(r){let a=[...(r.photos||[]),...(r.salesPhotos||[])];for(const id in (r.taskAct||{}))a=a.concat(r.taskAct[id].photos||[]);for(const k in r.items){if(r.items[k].photos)a=a.concat(r.items[k].photos)}return a}
 function photoGroups(r){const g=[];eachItem(r,(s,it,k,v)=>{if(v&&v.photos&&v.photos.length)g.push([it.t,v.photos])});for(const x of (r.taskDone||[]))if(x.photos&&x.photos.length)g.push(['🎯 '+x.t,x.photos]);if((r.salesPhotos||[]).length)g.push(['Raport sprzedaży',r.salesPhotos]);if((r.photos||[]).length)g.push(['Zdjęcia ogólne',r.photos]);return g}
 function getPh(k){if(k==='general')return draft.photos;if(k==='sales')return draft.salesPhotos;const it=draft.items[k];if(!it.photos)it.photos=[];return it.photos}
@@ -699,6 +712,18 @@ function getPh(k){if(k==='general')return draft.photos;if(k==='sales')return dra
 function shiftGoals(r){
   const rows=(r.goals||[]).map(g=>{const sold=+((r.sales||{})[g.id])||0,tg=+g.shift||0;return{id:g.id,name:g.name,sold,target:tg||null,pct:tg?Math.round(sold/tg*100):null}});
   const w=rows.filter(x=>x.target);return{rows,avg:w.length?Math.round(w.reduce((a,x)=>a+Math.min(x.pct,150),0)/w.length):null};
+}
+function recCrew(r){const a=[];[r.filler,r.partner,r.third].forEach(x=>{if(x&&a.indexOf(x)<0)a.push(x)});return a}
+function recalcSales(){if(!draft||!draft.goals)return;const crew=recCrew(draft);draft.goals.forEach(g=>{let s=0;crew.forEach(p=>{const v=((draft.salesBy||{})[p]||{})[g.id];if(v!==''&&v!=null){const n=num(v);if(n!=null)s+=n}});draft.sales[g.id]=s})}
+function salesPerPerson(mk){
+  const ends=hist.filter(r=>r.kind==='end'&&!r.abandoned&&(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7)===mk);
+  const ppl={};
+  ends.forEach(r=>{const crew=recCrew(r),cs=crew.length||1,sh=(r.shiftKey?keySh(r.shiftKey):r.shift);
+    crew.forEach(p=>{const o=ppl[p]||(ppl[p]={sold:{},goal:{},shifts:0});o.shifts++;
+      cfg.goals.forEach(g=>{o.goal[g.id]=(o.goal[g.id]||0)+Math.round(gShift(g,sh)/cs);
+        const sb=(r.salesBy||{})[p];const sv=sb?(+sb[g.id]||0):Math.round((+(r.sales||{})[g.id]||0)/cs);
+        o.sold[g.id]=(o.sold[g.id]||0)+sv})})});
+  return ppl;
 }
 /* cele: cel DZIENNY na produkt; dzień/noc wg podziału (domyślnie 70/30); miesiąc = cel dzienny × liczba dni */
 const goalSplit=()=>{const v=num(cfg.goalSplit);return v==null?70:Math.max(0,Math.min(100,v))};
@@ -720,7 +745,7 @@ function newDraft(kind){
   const pe=kind==='start'?prevEndFor(Date.now()):null;
   return{v:4,wasteItems:kind==='end'?clone(cfg.waste||[]):[],waste:{},shiftKey:kind!=='audit'?shiftKeyAt(Date.now()):null,taskAct:{},winEnd:kind!=='audit'&&w?w.endTs:null,mgrStart:kind!=='audit'&&!w,kind,night:kind==='audit'?(nightDate()||todayStr()):undefined,id:'z'+Date.now(),created:Date.now(),listAt:0,shift,filler:'',partner:'',third:'',showThird:false,from1:pe?pe.filler||'':((kind==='start'&&w)?((crewOf(keyDate(prevShiftKey(shiftKeyAt(Date.now()))),keySh(prevShiftKey(shiftKeyAt(Date.now()))))||[])[0]||''):''),from2:pe?pe.partner||'':((kind==='start'&&w)?((crewOf(keyDate(prevShiftKey(shiftKeyAt(Date.now()))),keySh(prevShiftKey(shiftKeyAt(Date.now()))))||[])[1]||''):''),oldPhotos:0,sections,randomPhoto:rnd,req:{},
     photoLimit:cfg.photoLimit,tapGap:cfg.tapGap,blocked:0,lastTap:0,items:{},
-    goals:kind==='end'?cfg.goals.filter(g=>gDay(g)>0||g.name).map(g=>({id:g.id,name:g.name,shift:gShift(g,shift)||null,target:gMonth(g)||null})):[],sales:{},salesPhotos:[],salesPhotoReq:kind==='end'&&!!cfg.salesPhoto&&cfg.goals.length>0,
+    goals:kind==='end'?cfg.goals.filter(g=>gDay(g)>0||g.name).map(g=>({id:g.id,name:g.name,shift:gShift(g,shift)||null,target:gMonth(g)||null})):[],sales:{},salesBy:{},salesPhotos:[],salesPhotoReq:kind==='end'&&!!cfg.salesPhoto&&cfg.goals.length>0,
     deliveries:[],delNote:'',awarie:'',klienci:'',notatka:'',uwagi:'',photos:[],expAct:{},ped:1,stepTs:[],motionOk:false};
 }
 let saveT;
@@ -794,6 +819,7 @@ function reportText(r){
   if(r.galBlocked)L.push('🖼️ *Próby dodania starego zdjęcia / z galerii:* '+r.galBlocked+' (zablokowane)');
   if(r.oldPhotos)L.push('🖼️ *UWAGA:* '+r.oldPhotos+' '+plural(r.oldPhotos,'zdjęcie nie zostało zrobione','zdjęcia nie zostały zrobione','zdjęć nie zostało zrobionych')+' na bieżąco (z galerii / stare)');
   if(sp.flag&&!r.blocked)L.push('⚠️ *UWAGA:* '+sp.fast+' pkt zaznaczonych w odstępach poniżej 2 s');
+  {const fi=fastItems(r);if(fi.length){L.push('⚡ *Zaznaczone bardzo szybko* (poniżej 2 s):');fi.forEach(x=>L.push('• '+x.sec+' – '+x.name+' ('+(x.gap/1000).toFixed(1)+' s)'))}}
   const lc=lateCount(r);
   if(lc)L.push('⏳ *UWAGA:* '+lc+' '+plural(lc,'zdjęcie kontrolne zrobione','zdjęcia kontrolne zrobione','zdjęć kontrolnych zrobionych')+' za późno – osoby prawdopodobnie nie było w tym miejscu przy kliknięciu ✓');
   const mm=mismatches(r).length;
@@ -888,7 +914,7 @@ function privHomeHTML(){
     (ms.length?ms.slice(0,6).map(x=>'<span class="r"><em>'+(x.ds===todayStr()?'dziś':x.ds===addDays(todayStr(),1)?'jutro':new Date(x.ds+'T12:00').toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'numeric'}))+'</em><b>'+(x.c==='D'?'☀️ dzień 7–19':x.c==='N'?'🌙 noc 19–7':'🏖️ urlop')+'</b></span>').join('')
       :'<span class="r"><b>Brak zmian w opublikowanym grafiku na 2 tygodnie</b></span>')+'</button>';
   const nb=swaps.filter(x=>x.bOk!==false&&!x.mgr&&(x.from===me||x.to===me)).length;
-  const nm=nextMonth(),open=schIsOpen(),left=20-new Date().getDate(),mn=monthName(nm).split(' ')[0],sent=!!((sched[skey(nm)]||{})[me]);
+  const nm=schTarget(),open=schIsOpen(),left=schLeft(),mn=monthName(nm).split(' ')[0],sent=!!((sched[skey(nm)]||{})[me]);
   {const t=todayStr(),lim=Date.now()-7*864e5,mine=swaps.filter(x=>(x.from===me||x.to===me)&&(!x.mgr||(x.mgr.at||0)>lim||(x.d1||'')>=t)).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,3);
    if(mine.length)h+='<div class="card"><h2>🔄 Twoje prośby o zamianę</h2>'+mine.map(x=>'<div class="pi">'+esc(swTxt(x))+'<br><b class="small">'+esc(swStatus(x))+'</b></div>').join('')+'</div>';}
   h+=kudHomeHTML();
@@ -941,7 +967,7 @@ function homeHTML(){
   {const as=tst.assign[shiftKeyAt(Date.now())];if(as&&as.ids.filter(taskById).length)h+='<div class="card"><h2>🎯 Zadania tej zmiany</h2>'+as.ids.filter(taskById).map(id=>'<div class="pi">'+(tst.pending[id]?'• ':'✅ ')+esc(taskById(id).t)+'</div>').join('')+'</div>';}
   const cm=todayStr().slice(0,7),nmk=skey(nextMonth()),pub=(graf[cm]&&graf[cm].pub)||(graf[nmk]&&graf[nmk].pub);
   const nb=swaps.filter(x=>x.bOk!==false&&!x.mgr).length,due=dueExps().length,soon=exps.filter(e=>!e.done&&e.date>todayStr()).length;
-  const nm=nextMonth(),open=schIsOpen(),left=20-new Date().getDate(),mn=monthName(nm).split(' ')[0];
+  const nm=schTarget(),open=schIsOpen(),left=schLeft(),mn=monthName(nm).split(' ')[0];
   h+=kudHomeHTML();
   h+='<div class="tg">'+
     tileHTML('graf','👥','c1','Grafik',pub?'Kto kiedy pracuje':'Jeszcze nie gotowy')+
@@ -961,7 +987,7 @@ function homeHTML(){
 function rowHTML(d,s,it){
   const k=s.id+'.'+it.id,v=d.items[k]||{},type=it.type,rnd=rndOf(d).includes(k);
   let tag='';
-  if(type==='photo')tag='<br><span class="tag">📷 wymagane zdjęcie</span>';
+  if(type==='photo')tag='<br><span class="tag">📷 '+((it.minPh||1)>1?'wymagane zdjęcia (min '+it.minPh+')':'wymagane zdjęcie')+'</span>';
   if(rnd&&v.s==='req')tag='<br><span class="tag">📷 zrób zdjęcie</span>';
   if(it.when==='D'||it.when==='N')tag+='<br><span class="mut small">'+(it.when==='D'?'☀️ tylko zmiana dzienna':'🌙 tylko zmiana nocna')+'</span>';
   let h='<div class="row" data-row="'+k+'"><div class="lbl">'+esc(it.t)+(it.ref?' <button class="chip" style="padding:2px 9px;font-size:12px" data-act="ref" data-id="'+it.ref+'">ⓘ wzór</button>':'')+tag+(type==='value'&&rangeTxt(it)?'<br><span class="mut small">norma: '+esc(rangeTxt(it))+' '+esc(it.unit||'')+(it.max!=null&&it.max<0?' · wpisz samą liczbę, minus doda się sam':'')+'</span>':'')+'</div>';
@@ -969,13 +995,13 @@ function rowHTML(d,s,it){
     h+='<div class="val"><button class="pm" data-act="negval" data-k="'+k+'" aria-label="Zmień znak plus/minus">±</button><input type="text" inputmode="decimal" data-val="'+k+'" value="'+esc(v.val)+'" placeholder="wpisz"><span>'+esc(it.unit||'')+'</span></div>'+
       '<span class="dot'+(v.s==='ok'?' ok':v.s==='bad'?' bad':'')+'">'+(v.s==='ok'?'✓':v.s==='bad'?'!':'')+'</span>';
   } else {
-    if(type==='photo')h+='<button class="tb ok'+(v.s==='ok'?' on':'')+'" data-act="okph" data-k="'+k+'" aria-label="Zrób zdjęcie">'+(v.s==='ok'?'✓':'📷')+'</button>';
+    if(type==='photo'){const np=(v.photos||[]).length,need=it.minPh||1,dn=v.s==='ok'&&np>=need;h+='<button class="tb ok'+(dn?' on':'')+'" data-act="okph" data-k="'+k+'" aria-label="Zrób zdjęcie">'+(dn?'✓':'📷')+'</button>';}
     else if(v.s==='req')h+='<button class="tb req" data-act="ok" data-k="'+k+'" aria-label="Zrób zdjęcie">📷</button>';
     else h+='<button class="tb ok'+(v.s==='ok'?' on':'')+'" data-act="ok" data-k="'+k+'" aria-label="OK">✓</button>';
     h+='<button class="tb bad'+(v.s==='bad'?' on':'')+'" data-act="bad" data-k="'+k+'" aria-label="Problem">!</button>';
   }
   h+='</div>';
-  if(v.s==='ok'&&(v.photos||[]).length)h+='<div class="okph">'+photosHTML(v.photos,k,true,'addph',true)+'</div>';
+  if(v.s==='ok'&&(v.photos||[]).length){const need=it.minPh||1,np=v.photos.length;h+='<div class="okph">'+(type==='photo'&&need>1?('<div class="small" style="margin:2px 0 6px;color:'+(np<need?'var(--bad)':'var(--mut)')+'">Zdjęcia: '+np+' z '+need+(np<need?' – dodaj jeszcze':' ✓')+'</div>'):'')+photosHTML(v.photos,k,true,'addph',true)+'</div>';}
   if(v.s==='bad')h+='<div class="prob">'+(v.auto?'<div class="small"><b>Poza normą</b> – opisz, co zrobiono</div>':'')+
     '<textarea data-in="note" data-k="'+k+'" rows="2" placeholder="Co jest nie tak? Co zrobiono / komu zgłoszono?">'+esc(v.note)+'</textarea>'+photosHTML(v.photos||[],k,true)+'</div>';
   return h;
@@ -1062,12 +1088,16 @@ function formHTML(){
         pr.map(x=>'<div class="pi">❗ '+esc(x)+'</div>').join('')+inf.map(x=>'<div class="pi">'+esc(x)+'</div>').join('')+(!pr.length&&!inf.length?'<div class="pi okc">Bez uwag</div>':'')+'</div>';
     }
   }
-  if(d.kind!=='audit')h+=ordCard(d)+dueCard(d)+taskCard(d);
+  if(d.kind!=='audit')h+=ordCard(d)+dueCard(d)+tonightCard(d)+taskCard(d);
   for(const s of d.sections)h+=sectionHTML(d,s);
   if(d.kind==='end'){
     if(d.goals.length){
-      h+='<div class="card" id="sales"><h2>🎯 Sprzedaż na zmianie</h2><div class="mut small">Wpisz liczby z raportu sprzedaży z kasy.</div>'+
-        d.goals.map(g=>'<div class="row"><div class="lbl"><b>'+esc(g.name)+'</b>'+(g.shift?'<br><span class="mut small">cel na zmianę: '+g.shift+' szt.</span>':'')+'</div><div class="val"><input type="text" inputmode="numeric" data-sale="'+g.id+'" value="'+esc(d.sales[g.id])+'" placeholder="0"><span>szt.</span></div></div>').join('')+
+      const crew=recCrew(d),cs=crew.length||1;
+      h+='<div class="card" id="sales"><h2>🎯 Sprzedaż na zmianie</h2><div class="mut small">Każda osoba wpisuje swoją sprzedaż (z raportu z kasy).</div>'+
+        d.goals.map(g=>{const per=g.shift?Math.round(g.shift/cs):0;
+          return '<div class="sgoal"><div class="slbl"><b>'+esc(g.name)+'</b>'+(g.shift?'<br><span class="mut small">cel zmiany '+g.shift+' szt.'+(cs>1?' · na osobę '+per+' szt.':'')+'</span>':'')+'</div>'+
+            crew.map(pn=>'<div class="row"><div class="lbl">'+esc(pn)+'</div><div class="val"><input type="text" inputmode="numeric" data-saleby="'+g.id+'|'+esc(pn)+'" value="'+esc(((d.salesBy||{})[pn]||{})[g.id])+'" placeholder="0"><span>szt.</span></div></div>').join('')+
+            '</div>'}).join('')+
         (d.salesPhotoReq?'<div class="lab">📷 Zdjęcie raportu sprzedaży z kasy (wymagane)</div>'+photosHTML(d.salesPhotos,'sales',true,'addsales'):'')+'</div>';
     }
     if((d.wasteItems||[]).length)h+='<div class="card" id="waste"><h2>🗑️ Straty gastro na zmianie</h2><div class="mut small">Ile sztuk poszło do kosza / w straty (0 jeśli nic).</div>'+
@@ -1109,6 +1139,7 @@ function detailHTML(r){
   /* kontrola */
   h+='<div class="card'+(is.some(x=>x.p===1)?' warn':'')+'"><h2>'+(is.length?'⚠️ Do sprawdzenia':'✅ Bez uwag kontrolnych')+'</h2>'+
     (is.length?is.map(x=>'<div class="ctl p'+x.p+'">'+esc(x.t)+'</div>').join(''):'<div class="mut small">Brak szybkiego klikania, zdjęć z galerii, spóźnionych zdjęć i niezgodności.</div>');
+  const fi=fastItems(r);if(fi.length)h+='<div class="lab" style="margin-top:10px">⚡ Zaznaczone bardzo szybko (poniżej '+(FAST_GAP/1000)+' s)</div>'+fi.map(x=>'<div class="ctl p2">'+esc(x.icon)+' '+esc(x.sec)+' – '+esc(x.name)+' <span class="mut small">('+(x.gap/1000).toFixed(1)+' s od poprzedniego)</span></div>').join('');
   const ri=randInfo(r);if(ri.length)h+='<div class="lab" style="margin-top:10px">🎲 Kontrola losowa (limit '+(r.photoLimit||60)+' s)</div>'+ri.map(x=>'<div class="ctl">'+esc(x.t)+': '+esc(x.txt)+'</div>').join('');
   if(mv&&mv.per)h+='<div class="lab" style="margin-top:10px">🚶 Ruch wg stref</div><div class="small">'+esc(mv.per)+'</div>';
   h+='</div>';
@@ -1127,7 +1158,9 @@ function detailHTML(r){
   /* sprzedaż */
   if(sg&&sg.rows.length)h+='<div class="card"><h2>🎯 Sprzedaż zmiany</h2><div class="scroll"><table class="tbl"><tr><th>Produkt</th><th>Sprzedano</th><th>Cel zmiany</th><th>%</th></tr>'+
     sg.rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td><b>'+x.sold+'</b></td><td>'+(x.target||'–')+'</td><td>'+(x.pct==null?'–':x.pct<80?'<b class="r">'+x.pct+'%</b>':x.pct+'%')+'</td></tr>').join('')+'</table></div>'+
-    (sg.avg!=null?'<div style="margin-top:8px"><b>Wykonanie celu zmiany: '+sg.avg+'%</b></div>':'')+((r.salesPhotos||[]).length?'<div class="lab">📷 Raport z kasy</div>'+photosHTML(r.salesPhotos,'',false):'')+'</div>';
+    (sg.avg!=null?'<div style="margin-top:8px"><b>Wykonanie celu zmiany: '+sg.avg+'%</b></div>':'')+
+    ((r.salesBy&&recCrew(r).length)?'<div class="lab">👤 Na osobę</div><div class="scroll"><table class="tbl"><tr><th>Produkt</th>'+recCrew(r).map(pn=>'<th>'+esc(pn)+'</th>').join('')+'</tr>'+sg.rows.map(x=>'<tr><td>'+esc(x.name)+'</td>'+recCrew(r).map(pn=>'<td>'+(((r.salesBy[pn]||{})[x.id])!=null?(r.salesBy[pn][x.id]||0):'–')+'</td>').join('')+'</tr>').join('')+'</table></div>':'')+
+    ((r.salesPhotos||[]).length?'<div class="lab">📷 Raport z kasy</div>'+photosHTML(r.salesPhotos,'',false):'')+'</div>';
   if(r.kind==='end'&&(r.wasteItems||[]).length){const ws=r.wasteItems.filter(w=>+(r.waste||{})[w.id]>0);h+='<div class="card"><h2>🗑️ Straty gastro</h2>'+(ws.length?ws.map(w=>'<div class="ctl">'+esc(w.name)+': <b>'+r.waste[w.id]+' szt.</b></div>').join(''):'<div class="mut small">Brak strat.</div>')+'</div>'}
   if((r.ordDone||[]).length)h+='<div class="card"><h2>📌 Polecenia</h2>'+r.ordDone.map(x=>'<div class="pi">'+(x.ok?'✅ ':'❌ ')+esc(x.t)+' <span class="mut small">– '+esc(x.by||'')+'</span>'+(x.ok?'':'<br><span class="small" style="color:var(--bad)">'+esc(x.note||'')+'</span>')+'</div>').join('')+'</div>';
   if((r.taskDone||[]).length)h+='<div class="card"><h2>🎯 Zadania specjalne</h2>'+r.taskDone.map(x=>'<div class="ir"><span class="s '+(x.ok?'ok':'bad')+'">'+(x.ok?'✓':'!')+'</span><div class="b">'+esc(x.t)+(x.carry?' <span class="mut small">(zaległe)</span>':'')+(x.ok?'':'<div class="n">💬 '+esc(x.note||'')+'</div>')+((x.photos||[]).length?photosHTML(x.photos,'',false):'')+'</div></div>').join('')+'</div>';
@@ -1221,8 +1254,9 @@ function expHTML(){
   const opt='<option value="">— wybierz —</option>'+cfg.staff.map(n=>'<option value="'+esc(n)+'"'+(expBy===n?' selected':'')+'>'+esc(n)+'</option>').join('');
   let h='<div class="card"><h2>📅 Krótkie terminy</h2><div class="mut small">Wpisz towary z Twoich regałów, którym kończy się termin. W dniu końca terminu pojawią się na checkliście do zdjęcia z półki.</div>'+
     '<label class="fld">Zgłasza<select data-expby="1">'+opt+'</select></label></div>';
-  const due=dueExps(),t0=todayStr();
-  if(due.length)h+='<div class="card warn"><h2>🗑️ Dziś do zdjęcia z półki<span class="cnt">'+due.length+'</span></h2><div class="mut small">Zdejmij z półki, wpisz w straty i potwierdź na checkliście.</div>'+
+  const due=dueExps(),t0=todayStr(),ton=tonightExps();
+  if(ton.length)h+='<div class="card" style="border:1px solid #d69400;background:#fff8e6"><h2>⏳ Dziś kończy się termin<span class="cnt" style="background:#b77900;color:#fff">'+ton.length+'</span></h2><div class="mut small">Ważne do północy – sprzedawać do 24:00. Zdejmuje nocna zmiana przed zdaniem (rano).</div>'+ton.map(e=>'<div class="pi"><b>'+esc(e.name)+'</b><br><span class="mut small">Indeks '+esc(e.idx)+' · '+e.qty+' szt.</span></div>').join('')+'</div>';
+  if(due.length)h+='<div class="card warn"><h2>🗑️ Do zdjęcia z półki (po terminie)<span class="cnt">'+due.length+'</span></h2><div class="mut small">Zdejmij z półki, wpisz w straty i potwierdź na checkliście.</div>'+
     due.map(e=>'<div class="pi"><b>'+esc(e.name)+'</b><br><span class="mut small">Indeks '+esc(e.idx)+' · '+e.qty+' szt. · '+(e.date<t0?'<b style="color:var(--bad)">po terminie od '+fmtD(e.date)+'</b>':'termin dziś')+' · zgłosił/a '+esc(e.by)+'</span></div>').join('')+'</div>';
   const listCard=(()=>{
     const all=exps.filter(e=>!e.done&&e.date>t0).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.name.localeCompare(b.name,'pl'));
@@ -1289,6 +1323,13 @@ function taskCard(d){
         (x&&x.ok&&(x.photos||[]).length?photosHTML(x.photos,'',false):'')+
         (x&&!x.ok?'<textarea data-tasknote="'+id+'" rows="2" style="margin-top:8px" placeholder="Co przeszkodziło?">'+esc(x.note)+'</textarea>':'')+'</div>'}).join('')+'</div>';
 }
+function tonightCard(d){
+  if(d.kind!=='start'||d.shift!=='N')return'';
+  const list=tonightExps();if(!list.length)return'';
+  return '<div class="card" style="border:1px solid #d69400;background:#fff8e6"><h2>⏳ Dziś w nocy kończy się termin<span class="cnt" style="background:#b77900;color:#fff">'+list.length+'</span></h2>'+
+    '<div class="mut small">Te produkty są ważne <b>do północy</b>. Sprzedawajcie do 24:00, a przed zdaniem zmiany (rano) zdejmijcie z półki i wpiszcie w straty.</div>'+
+    list.map(e=>'<div class="pi"><b>'+esc(e.name)+'</b><br><span class="mut small">Indeks '+esc(e.idx)+' · '+e.qty+' szt. · termin '+fmtD(e.date)+'</span></div>').join('')+'</div>';
+}
 function dueCard(d){
   const due=dueExps();if(!due.length)return'';
   const a=d.expAct||{},t=todayStr();
@@ -1339,7 +1380,7 @@ function calHTML(v,days,edit,lockFn){
   return h+'</div>';
 }
 function schHTML(){
-  const v=schMgr&&schView?schView:nextMonth(),k=skey(v),open=schMgr||schIsOpen();
+  const v=schMgr&&schView?schView:schTarget(),k=skey(v),open=schMgr||schIsOpen();
   const opt='<option value="">— wybierz —</option>'+cfg.staff.map(n=>'<option value="'+esc(n)+'"'+(schBy===n?' selected':'')+'>'+esc(n)+'</option>').join('');
   let h='<div class="card"><h2>🗓️ Propozycje – '+esc(monthName(v))+'</h2>'+
     (schMgr?'<div class="small" style="color:var(--bad)">Tryb kierownika – edytujesz propozycje pracownika.</div>':'<div class="mut small">'+(open?'Zgłoszenia do <b>'+schDeadline()+'</b>. Do tego dnia możesz je zmieniać.':'Zgłoszenia zamknięte ('+schDeadline()+'). Zmiany tylko przez kierownika.')+'</div>')+
@@ -1366,7 +1407,7 @@ function schHTML(){
   return h;
 }
 function schMgrHTML(){
-  const v=schView||nextMonth(),k=skey(v),n=daysIn(v),data=sched[k]||{};
+  const v=schView||schTarget(),k=skey(v),n=daysIn(v),data=sched[k]||{};
   const staff=[...new Set([...cfg.staff,...Object.keys(data)])];
   const sub=staff.filter(x=>data[x]),miss=staff.filter(x=>!data[x]);
   let h='<div class="card"><div class="seg"><button class="segb" data-act="schm" data-v="-1">‹</button><button class="segb on" style="flex:3">'+esc(monthName(v))+'</button><button class="segb" data-act="schm" data-v="1">›</button></div>'+
@@ -1728,7 +1769,20 @@ function salesMgrHTML(){
         (x.left&&R.daysLeft?'<div class="pi small">🎯 Do celu brakuje <b>'+x.left+'</b> szt. – średnio <b>'+x.perDay+'</b> dziennie (☀️ ~'+Math.round(x.perDay*R.sp/100)+' · 🌙 ~'+Math.round(x.perDay*(100-R.sp)/100)+')</div>':x.month&&!x.left?'<div class="pi small">✅ Cel miesiąca osiągnięty!</div>':''):'')+
       '</div>';
   });
+  h+=salesPplHTML(mk);
   return h+'<div class="mut small" style="padding:0 6px">„Cel do dziś” = suma celów zakończonych zmian w miesiącu. Sprzedaż z raportów zdania zmiany.</div>'+pdfBtn();
+}
+function salesPplHTML(mk){
+  const ppl=salesPerPerson(mk),names=Object.keys(ppl).sort();
+  if(!names.length||!cfg.goals.length)return '';
+  const col=p=>p==null?'#6b7280':p>=100?'var(--ok)':p>=85?'#b77900':'var(--bad)';
+  let h='<div class="card"><h2>👤 Wykonanie na osobę</h2><div class="mut small">Cel zmiany dzielony po równo na osoby ze zmiany. Liczone z tego, co każdy wpisał przy zdaniu zmiany.</div>';
+  names.forEach(nm=>{const o=ppl[nm];let gs=0,ss=0;cfg.goals.forEach(g=>{gs+=o.goal[g.id]||0;ss+=o.sold[g.id]||0});const pc=gs?Math.round(ss/gs*100):null;
+    h+='<details class="pacc"><summary><b>'+esc(nm)+'</b><span class="cnt" style="background:'+col(pc)+';color:#fff;margin-left:6px">'+(pc==null?'–':pc+'%')+'</span><span class="mut small" style="margin-left:6px">'+ss+'/'+gs+' szt. · '+o.shifts+' zm.</span></summary>'+
+      '<table class="ht"><tr><th>Produkt</th><th>Sprzedał</th><th>Cel do dziś</th><th>%</th></tr>'+
+      cfg.goals.map(g=>{const sv=o.sold[g.id]||0,gg=o.goal[g.id]||0,pp=gg?Math.round(sv/gg*100):null;return '<tr><td>'+esc(g.name)+'</td><td>'+sv+'</td><td>'+gg+'</td><td style="color:'+col(pp)+';font-weight:800">'+(pp==null?'–':pp+'%')+'</td></tr>'}).join('')+
+      '</table></details>';});
+  return h+'</div>';
 }
 /* ===== godziny z grafiku ===== */
 function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return y+'-'+String(mo).padStart(2,'0')+'-'+String(da).padStart(2,'0')}
@@ -1910,10 +1964,10 @@ function alertsList(){
   /* do decyzji */
   const sw=swaps.filter(x=>x.bOk!==false&&!x.mgr);
   if(sw.length)A.push({p:3,ic:'🔄',title:'Zamiany zmian do decyzji: '+sw.length,lines:sw.slice(0,3).map(swTxt),act:'swapmgr',at:now});
-  const nm=nextMonth(),day=new Date().getDate();
-  if(day>=15){const d=sched[skey(nm)]||{},miss=cfg.staff.filter(x=>!d[x]);
-    if(miss.length&&!(graf[skey(nm)]&&graf[skey(nm)].pub))A.push({p:3,ic:'🗓️',title:'Propozycje grafiku na '+monthName(nm).split(' ')[0]+': '+(cfg.staff.length-miss.length)+'/'+cfg.staff.length,lines:['Brakuje: '+miss.join(', ')+(day<=20?' (termin 20.)':' – termin minął')],act:'schmgr',at:now})}
-  if(day>=20&&!(graf[skey(nm)]&&graf[skey(nm)].pub))A.push({p:3,ic:'👥',title:'Grafik na '+monthName(nm).split(' ')[0]+' nieopublikowany',lines:['Pracownicy widzą „jeszcze nie jest gotowy”'],act:'grafmgr',at:now});
+  const nmPub=nextMonth(),day=new Date().getDate(),nmProp=schTarget(),leftP=schLeft();
+  if(leftP<=5){const d=sched[skey(nmProp)]||{},miss=cfg.staff.filter(x=>!d[x]);
+    if(miss.length&&!(graf[skey(nmProp)]&&graf[skey(nmProp)].pub))A.push({p:3,ic:'🗓️',title:'Propozycje grafiku na '+monthName(nmProp).split(' ')[0]+': '+(cfg.staff.length-miss.length)+'/'+cfg.staff.length,lines:['Brakuje: '+miss.join(', ')+' (termin '+schDeadline()+')'],act:'schmgr',at:now})}
+  if(day>=20&&!(graf[skey(nmPub)]&&graf[skey(nmPub)].pub))A.push({p:3,ic:'👥',title:'Grafik na '+monthName(nmPub).split(' ')[0]+' nieopublikowany',lines:['Pracownicy widzą „jeszcze nie jest gotowy”'],act:'grafmgr',at:now});
   kudPending().forEach(P=>A.push({p:3,ic:'🏆',title:'Wyróżnienia '+(P.kind==='w'?'tygodnia':'miesiąca')+' czekają na zatwierdzenie',lines:kudCalc(P).map(x=>x.ic+' '+x.names.join(', ')).slice(0,3),act:'kudos',at:now}));
   const sn=soonExps().length,dn=dueExps().filter(e=>e.date===todayStr()).length;
   if(sn||dn)A.push({p:3,ic:'🔔',title:'Krótkie terminy',lines:[(dn?dn+' do zdjęcia dziś · ':'')+sn+' w ciągu '+(cfg.expWarn==null?10:cfg.expWarn)+' dni'],act:'expmgr',at:now});
@@ -1948,7 +2002,7 @@ function resetHTML(){
 function panelHTML(){
   const wk=hist.filter(r=>Date.now()-r.done<7*864e5);
   const sn=soonExps().length,dn=dueExps().length,nsw=swaps.filter(x=>x.bOk!==false&&!x.mgr).length;
-  const v=nextMonth(),sd=sched[skey(v)]||{},nsch=cfg.staff.filter(x=>sd[x]).length;
+  const v=schTarget(),sd=sched[skey(v)]||{},nsch=cfg.staff.filter(x=>sd[x]).length;
   const wkA=weekKey(nightDate()||todayStr()),a=audits[wkA],aTxt=cfg.auditOn===false?'Wyłączone':a?(auditDoneFor(a.night)?'Ten tydzień: wykonany':'Ten tydzień: noc '+fmtD(a.night).slice(0,5)):'Jeszcze nie wylosowany';
   const hr=new Date().getHours();
   return '<div class="phead"><b>'+(hr>=18||hr<5?'Dobry wieczór':'Dzień dobry')+', kierowniku</b><div class="small">Ostatnie 7 dni: '+wk.length+' '+plural(wk.length,'checklista','checklisty','checklist')+'</div><div class="pi small" id="syncst">'+syncLine()+'</div></div>'+
@@ -2098,6 +2152,7 @@ function listsEdHTML(c){
           '<div class="grid2" style="margin:0"><label class="fld">Rodzaj<select data-it="'+id+'" data-f="type">'+[['check','✓ Zaznacz'],['photo','📷 Ze zdjęciem'],['value','🔢 Liczba']].map(([v,l])=>'<option value="'+v+'"'+(it.type===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
           '<label class="fld">Kiedy<select data-it="'+id+'" data-f="when">'+[['both','Obie zmiany'],['D','Tylko dzień'],['N','Tylko noc']].map(([v,l])=>'<option value="'+v+'"'+((it.when||'both')===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label></div>'+
           (it.type!=='value'?'<label class="chk" style="margin:10px 0 4px;padding:10px 12px;border:1.5px solid '+(it.type==='photo'?'#13355c':'#d7dde6')+';border-radius:12px;background:'+(it.type==='photo'?'#eef3fa':'#fff')+'"><input type="checkbox" data-itph="'+id+'"'+(it.type==='photo'?' checked':'')+'> <span><b>📷 Wymagane zdjęcie</b><br><span class="mut small">Punkt będzie OK dopiero po zrobieniu zdjęcia aparatem</span></span></label>':'')+
+          (it.type==='photo'?'<label class="fld">Ile zdjęć wymagane<select data-itminph="'+id+'">'+[1,2,3,4].map(n=>'<option value="'+n+'"'+((it.minPh||1)===n?' selected':'')+'>'+n+' '+(n===1?'zdjęcie':'zdjęcia')+'</option>').join('')+'</select></label>':'')+
           (it.type==='value'?'<div class="ed"><label class="fld" style="flex:1;margin:0">Jedn.<input data-it="'+id+'" data-f="unit" value="'+esc(it.unit)+'" placeholder="°C"></label><label class="fld" style="flex:1;margin:0">Min<input data-it="'+id+'" data-f="min" inputmode="decimal" value="'+esc(it.min)+'"></label><label class="fld" style="flex:1;margin:0">Max<input data-it="'+id+'" data-f="max" inputmode="decimal" value="'+esc(it.max)+'"></label></div>':'')+
           '<div class="ed" style="flex-wrap:wrap">'+(it.ref?'<button class="chip" data-act="ref" data-id="'+it.ref+'">🖼️ zobacz wzór</button><button class="chip" data-act="crefdel" data-id="'+id+'">✕ usuń wzór</button>':'<button class="chip" data-act="cref" data-id="'+id+'">📷 Dodaj zdjęcie-wzór</button>')+'</div>'+
           '<div class="ed" style="margin-top:10px"><button class="xb" data-act="cup" data-id="'+id+'" aria-label="W górę"'+(ii?'':' disabled')+'>↑</button><button class="xb" data-act="cdown" data-id="'+id+'" aria-label="W dół"'+(ii<s.items.length-1?'':' disabled')+'>↓</button><button class="xb" data-act="cdelit" data-id="'+id+'" aria-label="Usuń punkt">🗑</button><button class="btn sm" style="margin:0;flex:1" data-act="eitdone">✔ Gotowe</button></div></div>';
@@ -2318,7 +2373,7 @@ function finishPractice(){
   const d=draft;let stop=false;
   eachItem(d,(s,it,k,v)=>{
     if(stop)return;
-    if(!isDone(v)){toast((v&&v.s==='req'?'📷 Jeszcze zdjęcie: ':'Został jeszcze punkt: ')+it.t);goTo($('#sec-'+s.id));stop=true;return}
+    if(!isDone(v,it)){const nm=it.type==='photo'&&v&&v.s==='ok'&&(v.photos||[]).length<(it.minPh||1);toast(nm?'📷 Dodaj jeszcze zdjęcie ('+((v.photos||[]).length)+'/'+(it.minPh||1)+'): '+it.t:(v&&v.s==='req'?'📷 Jeszcze zdjęcie: ':'Został jeszcze punkt: ')+it.t);goTo($('#sec-'+s.id));stop=true;return}
     if(v.s==='bad'&&(!v.note||v.note.trim().length<3)){toast('Dopisz krótko, co jest nie tak: '+it.t);goTo($('[data-in=note][data-k="'+k+'"]'));stop=true}
   });
   if(stop)return;
@@ -2357,7 +2412,7 @@ function finish(){
   let stop=false;
   eachItem(d,(s,it,k,v)=>{
     if(stop)return;
-    if(!isDone(v)){toast((v&&v.s==='req'?'📷 Jeszcze zdjęcie: ':'Został jeszcze punkt: ')+it.t);goTo($('#sec-'+s.id));stop=true;return}
+    if(!isDone(v,it)){const nm=it.type==='photo'&&v&&v.s==='ok'&&(v.photos||[]).length<(it.minPh||1);toast(nm?'📷 Dodaj jeszcze zdjęcie ('+((v.photos||[]).length)+'/'+(it.minPh||1)+'): '+it.t:(v&&v.s==='req'?'📷 Jeszcze zdjęcie: ':'Został jeszcze punkt: ')+it.t);goTo($('#sec-'+s.id));stop=true;return}
     if(v.s==='bad'&&(!v.note||v.note.trim().length<3)){toast('Dopisz krótko, co jest nie tak: '+it.t);goTo($('[data-in=note][data-k="'+k+'"]'));stop=true}
   });
   if(stop)return;
@@ -2375,9 +2430,11 @@ function finish(){
     if(!x.ok&&(!x.note||x.note.trim().length<3)){toast('Dopisz krótko, co przeszkodziło: '+o.txt);goTo($('#orders'));return}}}
   if(d.kind==='end'&&d.shift==='N'&&auditDue()){toast('Dziś wypada audyt Caffe MOYA ☕ – zróbcie go przed zdaniem zmiany');return}
   if(d.kind==='end'){
-    for(const g of d.goals){const n=num(d.sales[g.id]);if(n===null||n<0||Math.round(n)!==n){toast('Wpisz sprzedaż (sztuki): '+g.name);goTo($('#sales'));return}}
-    if(d.salesPhotoReq&&!d.salesPhotos.length){toast('Zrób zdjęcie raportu sprzedaży z kasy');goTo($('#sales'));return}
-    d.goals.forEach(g=>{d.sales[g.id]=num(d.sales[g.id])});
+    {const crew=recCrew(d);
+      for(const g of d.goals)for(const pn of crew){const raw=((d.salesBy||{})[pn]||{})[g.id];const n=raw===''||raw==null?0:num(raw);if(n===null||n<0||Math.round(n)!==n){toast('Wpisz sprzedaż ('+pn+'): '+g.name);goTo($('#sales'));return}}
+      if(d.salesPhotoReq&&!d.salesPhotos.length){toast('Zrób zdjęcie raportu sprzedaży z kasy');goTo($('#sales'));return}
+      const nb={};crew.forEach(pn=>{nb[pn]={};d.goals.forEach(g=>{const raw=((d.salesBy||{})[pn]||{})[g.id];nb[pn][g.id]=raw===''||raw==null?0:num(raw)})});d.salesBy=nb;
+      d.goals.forEach(g=>{let sm=0;crew.forEach(pn=>sm+=d.salesBy[pn][g.id]||0);d.sales[g.id]=sm});}
     for(const w of (d.wasteItems||[])){const n=num((d.waste||{})[w.id]);if(n===null||n<0||Math.round(n)!==n){toast('Wpisz straty (0 jeśli brak): '+w.name);goTo($('#waste'));return}}
     (d.wasteItems||[]).forEach(w=>{d.waste[w.id]=num(d.waste[w.id])});
   }
@@ -2539,17 +2596,17 @@ document.addEventListener('click',async e=>{
     case 'audittoggle': cfg.auditOn=b.checked;LS.set('pz_cfg',cfg);toast(cfg.auditOn?'Audyty włączone':'Audyty wyłączone');break;
     case 'auditnow': if(draft){toast('Najpierw dokończ lub usuń rozpoczętą checklistę');return}draft=newDraft('audit');saveDraft();go('form');break;
     case 'sch': schMgr=false;schDraft=null;schBy='';go('sch'); break;
-    case 'schmgr': schView=schView||nextMonth();go(mgrOpen()?'schmgr':'lock','panel'); break;
-    case 'schm': {const v=schView||nextMonth(),m=v.m+(+b.dataset.v);schView={y:v.y+Math.floor(m/12),m:((m%12)+12)%12};render();break}
+    case 'schmgr': schView=schView||schTarget();go(mgrOpen()?'schmgr':'lock','panel'); break;
+    case 'schm': {const v=schView||schTarget(),m=v.m+(+b.dataset.v);schView={y:v.y+Math.floor(m/12),m:((m%12)+12)%12};render();break}
     case 'schedit': schMgr=true;schBy=b.dataset.v;schDraft=null;go('sch');break;
     case 'schbrush': schBrush=b.dataset.v;render();break;
     case 'schday': {const d=b.dataset.d;if(schDraft.days[d]===schBrush){delete schDraft.days[d];render();break}
-      if(!schMgr&&(schBrush==='W'||schBrush==='U')){const k=skey(nextMonth()),sv=((sched[k]||{})[schBy]||{days:{}}).days[d];
+      if(!schMgr&&(schBrush==='W'||schBrush==='U')){const k=skey(schTarget()),sv=((sched[k]||{})[schBy]||{days:{}}).days[d];
         if(sv!=='W'&&sv!=='U'&&dayFull(k,d,schBy)){toast('Dnia '+d+' brak możliwości wolnego – wybierz Dzień albo Noc');return}
         if(schBrush==='U'&&sv!=='U'&&uBlocked(k,d,schBy,schDraft.days)){toast('Dnia '+d+' urlop ma już inna osoba'+((cfg.uOverlap||0)>0?' – limit nakładania urlopów wykorzystany':''));return}}
       schDraft.days[d]=schBrush;render();break}
     case 'schsend': {
-      const v=schMgr&&schView?schView:nextMonth(),k=skey(v);
+      const v=schMgr&&schView?schView:schTarget(),k=skey(v);
       if(!schMgr&&!schIsOpen()){toast('Termin zgłoszeń minął');render();return}
       const sh=String(schDraft.shifts||'').trim();if(sh&&(num(sh)===null||num(sh)<0)){toast('Ile zmian – wpisz liczbę');return}
       if(!schMgr){const sv=((sched[k]||{})[schBy]||{days:{}}).days,bad=Object.keys(schDraft.days).filter(d=>(schDraft.days[d]==='W'||schDraft.days[d]==='U')&&sv[d]!=='W'&&sv[d]!=='U'&&dayFull(k,d,schBy));
@@ -2704,11 +2761,12 @@ document.addEventListener('click',async e=>{
     case 'mcam': {const mk=$('#modal').dataset.k;closeModal();if(mk){pending={k:mk,mode:'ok'};$('#cam').click()}break}
     case 'mclose': closeModal();break;
     case 'okph': {
-      const cur=draft.items[k]||{};
-      if(cur.s==='ok'){if(!confirm('Cofnąć i usunąć zdjęcie?'))return;(cur.photos||[]).forEach(phDel);delete draft.items[k];saveDraft();renderSection(k.split('.')[0]);return}
+      const cur=draft.items[k]||{},itt=findItem(draft,k)||{},need=itt.minPh||1,np=(cur.photos||[]).length;
+      if(cur.s==='ok'&&np>=need){if(!confirm('Cofnąć i usunąć zdjęcia?'))return;(cur.photos||[]).forEach(phDel);delete draft.items[k];saveDraft();renderSection(k.split('.')[0]);return}
       if(cur.s==='bad'&&((cur.note||'').trim()||(cur.photos||[]).length)&&!confirm('Oznaczyć jako OK i usunąć opis problemu?'))return;
       if(cur.s==='bad'){(cur.photos||[]).forEach(phDel);delete draft.items[k];saveDraft()}
-      pending={k,mode:'ok',tapAt:Date.now()};$('#cam').click();break;
+      const exist=draft.items[k]&&(draft.items[k].photos||[]).length;
+      pending={k,mode:exist?'extra':'ok',tapAt:Date.now()};$('#cam').click();break;
     }
     case 'bad': {
       const cur=draft.items[k]||{};
@@ -2804,6 +2862,7 @@ document.addEventListener('input',e=>{
   if(ds.tasknote&&draft&&draft.taskAct&&draft.taskAct[ds.tasknote]){draft.taskAct[ds.tasknote].note=t.value;saveDraftSoon();return}
   if(!draft)return;
   if(ds.sale!==undefined){draft.sales[ds.sale]=t.value;saveDraftSoon();return}
+  if(ds.saleby!==undefined){const i=ds.saleby.indexOf('|'),gid=ds.saleby.slice(0,i),pn=ds.saleby.slice(i+1);if(!draft.salesBy)draft.salesBy={};if(!draft.salesBy[pn])draft.salesBy[pn]={};draft.salesBy[pn][gid]=t.value;recalcSales();saveDraftSoon();return}
   const w=ds.in;if(!w)return;
   if(w==='note'){if(draft.items[ds.k])draft.items[ds.k].note=t.value}
   else draft[w]=t.value;
@@ -2817,6 +2876,7 @@ document.addEventListener('change',e=>{
   if(e.target.dataset&&e.target.dataset.reset){resetSel[e.target.dataset.reset]=e.target.checked;return}
   const t=e.target,ds=t.dataset;
   if(route.name==='set'&&ds.itph!==undefined&&cfgEdit){const [si,ii]=ds.itph.split('.').map(Number),it=cfgEdit.lists[editTab][si].items[ii];it.type=t.checked?'photo':'check';render();return}
+  if(route.name==='set'&&ds.itminph!==undefined&&cfgEdit){const [si,ii]=ds.itminph.split('.').map(Number),it=cfgEdit.lists[editTab][si].items[ii];it.minPh=Math.max(1,Math.min(4,+t.value||1));return}
   if(route.name==='set'&&ds.it!==undefined&&ds.f==='type'){render();return}
   if(route.name==='set'&&(ds.goal!==undefined&&ds.f==='day'||ds.cfg==='goalSplit')){render();return}
   if(ds.expby){expBy=t.value;expEdit=null;expKeep=null;render();return}
