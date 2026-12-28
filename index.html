@@ -418,7 +418,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='3.2',APP_DATE='22.12.2026';
+const APP_VER='3.3',APP_DATE='28.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -430,7 +430,7 @@ const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));if(SYNC_MAP[k]&&!applying){scanQ.add(SYNC_MAP[k]);setTimeout(flushScan,300)}return true}catch(e){toast('Brak miejsca w pamięci telefonu');return false}}
 };
-function defaultCfg(){return {auditOn:true,ver:4,station:'',managerPin:'',staff:[],randomPhotos:2,photoLimit:60,tapGap:2,salesPhoto:true,revoked:[],contests:[],goals:clone(DEFAULT_GOALS),lists:Object.assign(clone(DEFAULT_LISTS),{audit:clone(DEFAULT_AUDIT)})}}
+function defaultCfg(){return {auditOn:true,ver:4,station:'',managerPin:'',staff:[],randomPhotos:2,photoLimit:60,tapGap:2,salesPhoto:true,revoked:[],contests:[],announcements:[],goals:clone(DEFAULT_GOALS),lists:Object.assign(clone(DEFAULT_LISTS),{audit:clone(DEFAULT_AUDIT)})}}
 let cfg=LS.get('pz_cfg',null);
 if(!cfg||cfg.ver!==4){
   const old=cfg||{},old1=LS.get('pz_set',null)||{};
@@ -907,6 +907,7 @@ function privHomeHTML(){
   const d=new Date(),hr=d.getHours(),g=hr>=22||hr<5?'Dobrej nocy':hr>=18?'Dobry wieczór':'Cześć';
   let dt=d.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'});dt=dt.charAt(0).toUpperCase()+dt.slice(1);
   h+='<div class="hello"><b>'+g+', '+esc(me.split(' ')[0].charAt(0)+me.split(' ')[0].slice(1).toLowerCase())+'!</b><span>'+dt+(cfg.station?' · '+esc(cfg.station):'')+'</span></div>';
+  h+=annHomeHTML();
   {const t=todayStr(),dD=crewOf(t,'D',true),nN=crewOf(t,'N',true);
    if(dD||nN)h+='<button class="crew" data-act="graf" style="background:#fff;color:inherit;border:1px solid var(--line,#e5e9f0)"><span class="t" style="color:#6b7280">👥 Dziś na zmianie</span><span class="r"><em style="color:#6b7280">☀️ dzień</em><b>'+esc((dD||[]).join(', ')||'—')+'</b></span><span class="r"><em style="color:#6b7280">🌙 noc</em><b>'+esc((nN||[]).join(', ')||'—')+'</b></span></button>';}
   const ms=myShifts(me,14);
@@ -945,6 +946,7 @@ function privHomeHTML(){
 function homeHTML(){
   if(sync.role==='priv')return privHomeHTML();
   let h=helloHTML();
+  h+=annHomeHTML();
   if(!cfg.staff.length)h+='<div class="card warn"><h2>⚙️ Pierwsze uruchomienie</h2><div class="small">Kierownik: wejdź w <b>Panel kierownika → Ustawienia</b>, ustaw swój PIN, dodaj pracowników i produkty celu.</div></div>';
   if(auditDue()&&!(draft&&draft.kind==='audit'&&!draft.practice))h+=draft?'<div class="card warn"><h2>🔍 Tej nocy: audyt Caffe MOYA</h2><div class="small">Najpierw dokończ rozpoczętą checklistę.</div></div>'
     :'<button class="banner" data-act="new" data-kind="audit"><b>🔍 Tej nocy: audyt Caffe MOYA</b><span>Wylosowana noc. Zrób go w dowolnym momencie do 7:00, przed zdaniem zmiany (ok. 20–30 min).</span><br><span class="go">Rozpocznij audyt</span></button>';
@@ -1850,7 +1852,7 @@ function conRank(c){
     else{const d=Math.round((above.val-r.val)*10)/10;r.need=d>0?d:null}});
   return{have,none};
 }
-function conFmt(c,v){return v==null?'–':(c.type==='ratio'?String(v).replace('.',',')+'%':String(v)+(c.unit?' '+c.unit:''))}
+function conFmt(c,v){return v==null?'–':(c.type==='ratio'?Number(v).toFixed(1).replace('.',',')+'%':String(v)+(c.unit?' '+c.unit:''))}
 function conNeedTxt(c,r){if(r.need==null)return '';return c.type==='ratio'?('≈ +'+r.need+' szt., by wyprzedzić '+r.above):('+'+String(r.need).replace('.',',')+(c.unit?' '+c.unit:'')+' do '+r.above)}
 function conNew(){
   const c={id:'c'+uid(),name:'Nowy konkurs',from:'',to:'',type:'ratio',unit:'%',aLabel:'Sprzedane sztuki',bLabel:'Transakcje',scores:{},pub:false,at:Date.now()};
@@ -1908,6 +1910,44 @@ function myContestsHTML(){
     h+='<div class="card"><h2>'+esc(c.name)+'</h2>'+(c.from||c.to?'<div class="mut small" style="margin-bottom:8px">'+esc((c.from?fmtD(c.from).slice(0,5):'')+(c.to?'–'+fmtD(c.to).slice(0,5):''))+'</div>':'')+nudge+conPodHTML(c,true)+'</div>'});
   return h;
 }
+
+/* ===== Tablica ogłoszeń ===== */
+let annSel=null;
+function annList(){return (cfg.announcements||[])}
+function annActive(){const t=todayStr();return annList().filter(a=>a&&a.pub&&(!a.to||a.to>=t))}
+function annCardHTML(a){
+  const t=todayStr();
+  const soon=a.from&&a.from>t;
+  const term=(a.from||a.to)?('<div class="mut small" style="margin-top:6px">🗓️ '+esc((a.from?fmtD(a.from).slice(0,5):'')+(a.to?'–'+fmtD(a.to).slice(0,5):''))+(soon?' · start wkrótce':'')+'</div>'):'';
+  const prize=String(a.prize||'').trim()?'<div class="pi" style="margin-top:6px">🎁 <b>Nagroda:</b> '+esc(a.prize)+'</div>':'';
+  const body=String(a.body||'').trim()?'<div class="small" style="white-space:pre-wrap;margin-top:4px">'+esc(a.body)+'</div>':'';
+  return '<div class="card" style="border-left:6px solid #7c5cff;background:#f6f4ff"><h2>📣 '+esc(a.title||'Ogłoszenie')+'</h2>'+body+prize+term+'</div>';
+}
+function annHomeHTML(){return annActive().map(a=>annCardHTML(a)).join('')}
+function annboardHTML(){
+  if(annSel){const a=annList().find(x=>x.id===annSel);if(a)return annEditHTML(a);annSel=null}
+  const L=annList();
+  let h='<div class="card"><h2>📣 Tablica ogłoszeń</h2><div class="mut small">Komunikaty dla zespołu – konkursy, dostawy, zmiany zasad. Opublikowane pokazują się na telefonach pracowników i służbowym jako baner na ekranie głównym.</div><button class="btn" data-act="annnew">＋ Nowe ogłoszenie</button></div>';
+  if(!L.length)return h+'<div class="card mut">Jeszcze nie ma żadnego ogłoszenia.</div>';
+  L.slice().reverse().forEach(a=>{
+    h+='<button class="hi" data-act="annopen" data-id="'+a.id+'"><span class="ic">📣</span><span class="t"><b>'+esc(a.title||'(bez tytułu)')+'</b>'+((a.from||a.to)?'<br><span class="mut small">'+esc((a.from?fmtD(a.from).slice(0,5):'')+(a.to?'–'+fmtD(a.to).slice(0,5):''))+'</span>':'')+'</span><span class="badge'+(a.pub?'':' w')+'">'+(a.pub?'opublikowane':'robocze')+'</span></button>';
+  });
+  return h;
+}
+function annEditHTML(a){
+  let h='<button class="setback" data-act="annback">‹ Wszystkie ogłoszenia</button>';
+  h+='<div class="card"><label class="fld" style="margin-top:0">Tytuł<input data-ann="title" value="'+esc(a.title||'')+'" placeholder="np. Konkurs stycznia – hot-dogi"></label>'+
+    '<label class="fld">Treść / zasady<textarea data-ann="body" rows="5" placeholder="O co chodzi, jak liczymy, co trzeba zrobić…">'+esc(a.body||'')+'</textarea></label>'+
+    '<label class="fld">Nagroda (opcjonalnie)<input data-ann="prize" value="'+esc(a.prize||'')+'" placeholder="np. bon 100 zł, dzień wolny"></label>'+
+    '<div class="grid2" style="margin:10px 0 0"><label class="fld" style="margin:0">Od (opcjonalnie)<input type="date" data-ann="from" value="'+esc(a.from||'')+'"></label><label class="fld" style="margin:0">Do (opcjonalnie)<input type="date" data-ann="to" value="'+esc(a.to||'')+'"></label></div>'+
+    '<div class="mut small" style="margin-top:6px">Po dacie „Do” ogłoszenie samo zniknie z telefonów.</div></div>';
+  h+='<div class="card"><h2>👁️ Podgląd (tak zobaczy zespół)</h2>'+annCardHTML(a)+'</div>';
+  h+='<div class="card"><button class="btn'+(a.pub?' ghost':'')+'" data-act="annpub" data-id="'+a.id+'">'+(a.pub?'🙈 Ukryj zespołowi':'📣 Opublikuj zespołowi')+'</button>'+
+    '<div class="mut small" style="margin:8px 0">'+(a.pub?'Widoczne na telefonach pracowników i służbowym.':'Na razie widzisz je tylko Ty.')+'</div>'+
+    '<button class="btn red" data-act="anndel" data-id="'+a.id+'">🗑️ Usuń ogłoszenie</button></div>';
+  return h;
+}
+function annNew(){const a={id:'a'+uid(),title:'',body:'',prize:'',from:'',to:'',pub:false,at:Date.now()};cfg.announcements=annList().concat([a]);LS.set('pz_cfg',cfg);annSel=a.id;}
 
 let salesMk=null;
 function shiftEnded(ds,sh,now){const e=new Date(ds+'T'+(sh==='D'?'19':'07')+':00');if(sh==='N')e.setDate(e.getDate()+1);return now>=e.getTime()}
@@ -2199,6 +2239,7 @@ function panelHTML(){
       tileHTML('wastemgr','🗑️','c3','Straty gastro',(()=>{const R=wasteReal(todayStr().slice(0,7));return R.total?R.total+' szt. w tym miesiącu':'Zbiorczy raport strat'})())+
       tileHTML('empcard','👤','c7','Karta pracownika','Wszystko o 1 osobie – do rozmowy')+
       tileHTML('contests','🏁','c5','Konkursy',(()=>{const L=conList();const pub=L.filter(c=>c.pub).length;return L.length?(pub?pub+' opublikowany(ch)':L.length+' roboczy(ch)'):'Rankingi i konkursy'})())+
+      tileHTML('annboard','📣','c6','Tablica ogłoszeń',(()=>{const n=annActive().length;return n?n+' na telefonach zespołu':'Ogłoś konkurs lub komunikat'})())+
       tileHTML('rushmgr','⚡','c1','Przeklikiwanie wg osób',(()=>{const n=fastByPerson(todayStr().slice(0,7)).filter(x=>x.fast>0).length;return n?{t:n+' '+plural(n,'osoba do sprawdzenia','osoby do sprawdzenia','osób do sprawdzenia'),r:1}:'Bez sygnałów w tym miesiącu'})())+
       tileHTML('hoursmgr','⏱️','c5','Godziny z grafiku','Do wypłat · Excel, PDF')+
       tileHTML('kudos','🏆','c4','Wyróżnienia',kudPending().length?{t:'Do zatwierdzenia',r:1}:'Tydzień i miesiąc',kudPending().length||'')+
@@ -2354,12 +2395,12 @@ function render(){
   if(route.name==='form'&&!draft)route={name:'home'};
   if(sync.role==='staff'&&route.name==='sch')route={name:'home'};
   if(route.name==='set'&&!cfgEdit)route={name:'home'};
-  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','month','wastemgr','rushmgr','empcard','contests','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
+  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','month','wastemgr','rushmgr','empcard','contests','annboard','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
   if(sync.role==='priv'&&!['home','graf','swap','sch','myhours','mykudos','mycontests','guide','intro'].concat(isDep()?['exp','expmgr','swapmgr','taskmgr','dtasks','dhist','ddetail','orders']:[]).includes(route.name))route={name:'home'};
   if(isDep()&&route.name==='exp'&&!expBy&&me)expBy=me;
   if(['myhours','mykudos'].includes(route.name)&&(sync.role!=='priv'||!me))route={name:'home'};
   if(sync.role==='priv'){if(!schBy&&me)schBy=me;if(!grMine&&me)grMine=me}
-  const titles={intro:'Jak to działa',orders:'Polecenia na zmianę',devs:'Aplikacja u pracowników',dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',hoursmgr:'Godziny z grafiku',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',month:'Raport miesięczny',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',summary:'Podsumowanie tygodnia',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',done:'Zapisano'};
+  const titles={intro:'Jak to działa',orders:'Polecenia na zmianę',devs:'Aplikacja u pracowników',dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',hoursmgr:'Godziny z grafiku',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',month:'Raport miesięczny',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',summary:'Podsumowanie tygodnia',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',annboard:'Tablica ogłoszeń',done:'Zapisano'};
   $('#title').textContent=titles[route.name]||'';
   $('#back').style.visibility=route.name==='home'?'hidden':'visible';
   prog.hidden=route.name!=='form';
@@ -2384,6 +2425,7 @@ function render(){
     case 'rushmgr':m.innerHTML=pdfHead('Przeklikiwanie wg osób')+rushMgrHTML();break;
     case 'empcard':m.innerHTML=pdfHead('Karta pracownika')+empCardHTML();break;
     case 'contests':m.innerHTML=pdfHead('Konkursy')+contestsHTML();break;
+    case 'annboard':m.innerHTML=annboardHTML();break;
     case 'mycontests':m.innerHTML=myContestsHTML();break;
     case 'practice':m.innerHTML=practiceHTML();break;
     case 'kudos':m.innerHTML=kudosHTML();break;
@@ -2680,7 +2722,7 @@ function saveCfg(){
     })).filter(s=>s.items.length);
     if(!lists[kind].length){toast('Lista jest pusta: '+KIND[kind]);return}
   }
-  cfg={depName:c.staff.includes(c.depName)?c.depName:'',goalSplit:clampInt(c.goalSplit==null?70:c.goalSplit,0,100,70),guide:String(c.guide||'').replace(/\r/g,'').trim(),schRules:c.schRules==null?SCH_RULES_DEF:String(c.schRules).replace(/\r/g,'').trim(),fun:c.fun!==false,drawFill:c.drawFill!==false,minCrew:clampInt(c.minCrew,1,30,MIN_CREW_DEF),uOverlap:clampInt(c.uOverlap,0,31,0),waste:(c.waste||[]).filter(w=>String(w.name||'').trim()).map(w=>({id:w.id,name:String(w.name).trim(),goal:w.goal||''})),tasks:saveTasks(c),taskLimit:{D:clampInt((c.taskLimit||{}).D,0,5,1),N:clampInt((c.taskLimit||{}).N,0,5,2)},auditOn:cfg.auditOn!==false,ver:4,listsVer:4,station:String(c.station||'').trim(),managerPin:pin,staff,randomPhotos:clampInt(c.randomPhotos,0,10,2),photoLimit:clampInt(c.photoLimit,15,900,60),tapGap:clampInt(c.tapGap,0,10,2),expWarn:clampInt(c.expWarn==null?10:c.expWarn,1,60,10),salesPhoto:!!c.salesPhoto,revoked:Array.isArray(c.revoked)?c.revoked.map(String):[],contests:Array.isArray(c.contests)?c.contests:[],goals,lists};
+  cfg={depName:c.staff.includes(c.depName)?c.depName:'',goalSplit:clampInt(c.goalSplit==null?70:c.goalSplit,0,100,70),guide:String(c.guide||'').replace(/\r/g,'').trim(),schRules:c.schRules==null?SCH_RULES_DEF:String(c.schRules).replace(/\r/g,'').trim(),fun:c.fun!==false,drawFill:c.drawFill!==false,minCrew:clampInt(c.minCrew,1,30,MIN_CREW_DEF),uOverlap:clampInt(c.uOverlap,0,31,0),waste:(c.waste||[]).filter(w=>String(w.name||'').trim()).map(w=>({id:w.id,name:String(w.name).trim(),goal:w.goal||''})),tasks:saveTasks(c),taskLimit:{D:clampInt((c.taskLimit||{}).D,0,5,1),N:clampInt((c.taskLimit||{}).N,0,5,2)},auditOn:cfg.auditOn!==false,ver:4,listsVer:4,station:String(c.station||'').trim(),managerPin:pin,staff,randomPhotos:clampInt(c.randomPhotos,0,10,2),photoLimit:clampInt(c.photoLimit,15,900,60),tapGap:clampInt(c.tapGap,0,10,2),expWarn:clampInt(c.expWarn==null?10:c.expWarn,1,60,10),salesPhoto:!!c.salesPhoto,revoked:Array.isArray(c.revoked)?c.revoked.map(String):[],contests:Array.isArray(c.contests)?c.contests:[],announcements:Array.isArray(c.announcements)?c.announcements:[],goals,lists};
   LS.set('pz_cfg',cfg);cfgEdit=null;cfgBase=null;mgrUntil=Date.now()+5*60000;
   toast('✅ Zapisano'+(draft?' – zmiany list obowiązują od następnej checklisty':''));
   if(mgrOpen()){cfgEdit=clone(cfg);cfgBase=clone(cfg);setSec=null;edItem=null;route={name:'set'};render();window.scrollTo(0,0)}else go('home');
@@ -2696,7 +2738,7 @@ document.addEventListener('click',async e=>{
       if(route.name==='dtasks'){cfgEdit=null;go('taskmgr');break}
       if(route.name==='ddetail'){go('dhist');break}
       if(route.name==='sch'&&schMgr){schMgr=false;schDraft=null;go('schmgr');break}
-      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','month','wastemgr','rushmgr','empcard','contests','reset','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
+      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','month','wastemgr','rushmgr','empcard','contests','annboard','reset','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
     case 'home': if(route.name==='set'){if(cfgEdit&&JSON.stringify(cfgEdit)!==JSON.stringify(cfgBase)&&confirm('Masz niezapisane zmiany w ustawieniach. Zapisać je?')){saveCfg();break}cfgEdit=null;setSec=null} go('home'); break;
     case 'hist': go(mgrOpen()?'hist':'lock','panel'); break;
     case 'panel': go(mgrOpen()?'panel':'lock','panel'); break;
@@ -2885,6 +2927,12 @@ document.addEventListener('click',async e=>{
     case 'rushmgr': if(!mgrOpen())return;rushMk=null;go('rushmgr');break;
     case 'empcard': if(!mgrOpen())return;empMk=null;go('empcard');break;
     case 'contests': if(!mgrOpen())return;conSel=null;go('contests');break;
+    case 'annboard': if(!mgrOpen())return;annSel=null;go('annboard');break;
+    case 'annnew': if(!mgrOpen())return;annNew();render();break;
+    case 'annopen': if(!mgrOpen())return;annSel=b.dataset.id;render();break;
+    case 'annback': annSel=null;render();break;
+    case 'annpub': {if(!mgrOpen())return;const a=annList().find(x=>x.id===b.dataset.id);if(a){a.pub=!a.pub;a.at=Date.now();LS.set('pz_cfg',cfg);doSync();render()}break}
+    case 'anndel': {if(!mgrOpen())return;if(!confirm('Usunąć to ogłoszenie na stałe?'))return;cfg.announcements=annList().filter(x=>x.id!==b.dataset.id);annSel=null;LS.set('pz_cfg',cfg);doSync();render();break}
     case 'connew': if(!mgrOpen())return;conNew();LS.set('pz_cfg',cfg);render();break;
     case 'conopen': conSel=b.dataset.id;render();window.scrollTo(0,0);break;
     case 'conback': conSel=null;render();break;
@@ -3067,6 +3115,7 @@ document.addEventListener('input',e=>{
   if(ds.tasknote&&draft&&draft.taskAct&&draft.taskAct[ds.tasknote]){draft.taskAct[ds.tasknote].note=t.value;saveDraftSoon();return}
   if(ds.con!==undefined){const c=conList().find(x=>x.id===conSel);if(c){c[ds.con]=t.value;c.at=Date.now();LS.set('pz_cfg',cfg)}return}
   if(ds.conscore!==undefined){const c=conList().find(x=>x.id===conSel);if(c){const i=ds.conscore.indexOf('|'),nm=ds.conscore.slice(0,i),f=ds.conscore.slice(i+1);c.scores=c.scores||{};c.scores[nm]=c.scores[nm]||{};c.scores[nm][f]=t.value;c.at=Date.now();LS.set('pz_cfg',cfg)}return}
+  if(ds.ann!==undefined){const a=annList().find(x=>x.id===annSel);if(a){a[ds.ann]=t.value;a.at=Date.now();LS.set('pz_cfg',cfg)}return}
   if(!draft)return;
   if(ds.sale!==undefined){draft.sales[ds.sale]=t.value;saveDraftSoon();return}
   if(ds.saleby!==undefined){const i=ds.saleby.indexOf('|'),gid=ds.saleby.slice(0,i),pn=ds.saleby.slice(i+1);if(!draft.salesBy)draft.salesBy={};if(!draft.salesBy[pn])draft.salesBy[pn]={};draft.salesBy[pn][gid]=t.value;recalcSales();saveDraftSoon();return}
@@ -3088,6 +3137,7 @@ document.addEventListener('change',e=>{
   if(route.name==='set'&&(ds.goal!==undefined&&ds.f==='day'||ds.cfg==='goalSplit')){render();return}
   if(ds.empsel){empSel=t.value;render();return}
   if(ds.con!==undefined){const c=conList().find(x=>x.id===conSel);if(c){c[ds.con]=t.value;c.at=Date.now();LS.set('pz_cfg',cfg);if(ds.con==='type'||ds.con==='from'||ds.con==='to')render()}return}
+  if(ds.ann!==undefined){const a=annList().find(x=>x.id===annSel);if(a){a[ds.ann]=t.value;a.at=Date.now();LS.set('pz_cfg',cfg);if(ds.ann==='from'||ds.ann==='to')render()}return}
   if(ds.expby){expBy=t.value;expEdit=null;expKeep=null;render();return}
   if(ds.grmine){grMine=t.value;render();return}
   if(ds.schby){schBy=t.value;schDraft=null;render();return}
