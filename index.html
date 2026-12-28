@@ -418,19 +418,19 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='3.3',APP_DATE='28.12.2026';
+const APP_VER='3.5',APP_DATE='28.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
 
 /* ===== pamięć ===== */
-const SYNC_MAP={pz_orders:'orders',pz_devs:'devs',pz_kudos:'kudos',pz_ack:'acks',pz_cfg:'cfg',pz_hist:'hist',pz_exp:'exps',pz_swaps:'swaps',pz_graf:'graf',pz_sched:'sched',pz_audit:'audits',pz_tstate:'tst'};
+const SYNC_MAP={pz_orders:'orders',pz_devs:'devs',pz_kudos:'kudos',pz_ack:'acks',pz_cfg:'cfg',pz_hist:'hist',pz_exp:'exps',pz_swaps:'swaps',pz_graf:'graf',pz_sched:'sched',pz_audit:'audits',pz_tstate:'tst',pz_regal:'regal'};
 const scanQ=new Set();let applying=false;
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));if(SYNC_MAP[k]&&!applying){scanQ.add(SYNC_MAP[k]);setTimeout(flushScan,300)}return true}catch(e){toast('Brak miejsca w pamięci telefonu');return false}}
 };
-function defaultCfg(){return {auditOn:true,ver:4,station:'',managerPin:'',staff:[],randomPhotos:2,photoLimit:60,tapGap:2,salesPhoto:true,revoked:[],contests:[],announcements:[],goals:clone(DEFAULT_GOALS),lists:Object.assign(clone(DEFAULT_LISTS),{audit:clone(DEFAULT_AUDIT)})}}
+function defaultCfg(){return {auditOn:true,ver:4,station:'',managerPin:'',staff:[],randomPhotos:2,photoLimit:60,tapGap:2,salesPhoto:true,revoked:[],contests:[],announcements:[],regalOn:true,goals:clone(DEFAULT_GOALS),lists:Object.assign(clone(DEFAULT_LISTS),{audit:clone(DEFAULT_AUDIT)})}}
 let cfg=LS.get('pz_cfg',null);
 if(!cfg||cfg.ver!==4){
   const old=cfg||{},old1=LS.get('pz_set',null)||{};
@@ -500,8 +500,67 @@ function ensureAssign(key){
   const old=dstr(new Date(now-60*864e5));for(const k in tst.assign)if(k<old)delete tst.assign[k];
   saveTst();return tst.assign[key];
 }
+/* ===== Regały – miesięczne porządki (losowana noc na osobę) ===== */
+const REGAL_PTS=[['clean','🧹 Regał posprzątany'],['dates','📅 Terminy zweryfikowane'],['fifo','📦 Towar ułożony wg FIFO']];
+const REGAL_DEADLINE=20;   // regały losowane na noce do tego dnia miesiąca (termin wykonania)
+function mkObj(mk){return {y:+mk.slice(0,4),m:+mk.slice(5,7)-1}}
+function mkNextName(mk){const y=+mk.slice(0,4),m=+mk.slice(5,7);return monthName(m===12?{y:y+1,m:0}:{y,m}).split(' ')[0]}
+function regalGen(mk){
+  const g=graf[mk];if(!g||!g.pub)return null;
+  const ref=todayStr(),dm=daysInMk(mk),picks={};
+  (cfg.staff||[]).forEach(n=>{if(n===cfg.depName)return;const nights=[];for(let d=1;d<=dm;d++){const ds=mk+'-'+String(d).padStart(2,'0');if(((g.rows||{})[n]||{})[d]==='N')nights.push(ds)}if(!nights.length)return;
+    const within=nights.filter(ds=>+ds.slice(8)<=REGAL_DEADLINE);const base=within.length?within:nights;const fut=base.filter(ds=>ds>=ref);const pool=fut.length?fut:base;
+    picks[n]=pool[Math.floor(Math.random()*pool.length)]});
+  const prev=regal[mk];
+  regal[mk]={picks,done:prev?(prev.done||{}):{},at:Date.now()};
+  Object.keys(regal).sort().slice(0,-3).forEach(k=>delete regal[k]);
+  saveRegal();syncSoon(300);
+  return regal[mk];
+}
+function regalPlan(mk){if(regal[mk])return regal[mk];if(cfg.regalOn===false)return null;if(sync.role!=='staff')return null;return regalGen(mk)}
+function regalDone(mk,n){const p=regal[mk],d=p&&p.done&&p.done[n];return !!(d&&d.clean&&d.dates&&d.fifo)}
+function regalDue(){const mk=todayStr().slice(0,7),p=regalPlan(mk);if(!p)return [];const t=todayStr();return Object.keys(p.picks||{}).filter(n=>p.picks[n]<=t&&!regalDone(mk,n)).map(n=>({name:n,night:p.picks[n],mk}))}
+function regalHomeHTML(){
+  const due=regalDue();if(!due.length)return '';
+  const mk=todayStr().slice(0,7),nn=mkNextName(mk),t=todayStr();
+  return due.map(x=>{const d=((regal[mk].done||{})[x.name])||{};
+    const pts=REGAL_PTS.map(([k,l])=>'<button data-act="regck" data-mk="'+mk+'" data-n="'+esc(x.name)+'" data-k="'+k+'" style="display:block;width:100%;text-align:left;margin:6px 0 0;padding:11px 12px;border:1px solid '+(d[k]?'#16a34a':'#d8dee9')+';border-radius:12px;background:'+(d[k]?'#dcfce7':'#fff')+';font-size:14px">'+(d[k]?'✅':'⬜')+' '+l+(k==='dates'?' (na '+nn+')':'')+'</button>').join('');
+    const late=x.night<t;
+    return '<div class="card" style="border-left:6px solid #16a34a;background:#f0fdf4"><h2>🧹 Twój regał na ten miesiąc: '+esc(x.name)+'</h2><div class="mut small">Posprzątaj, sprawdź terminy (na '+nn+') i ułóż towar wg FIFO. Wylosowana noc: <b>'+fmtD(x.night).slice(0,5)+'</b> · termin do <b>'+String(REGAL_DEADLINE)+'.'+mk.slice(5,7)+'</b>'+(late?' · możesz dokończyć teraz':'')+'</div>'+pts+'</div>';
+  }).join('');
+}
+function regalPrivHTML(){
+  const mk=todayStr().slice(0,7),p=regal[mk];if(!p||cfg.regalOn===false)return '';
+  const nn=mkNextName(mk),mine=(p.picks||{})[me];let h='';
+  if(mine){const done=regalDone(mk,me);
+    h+='<div class="card" style="border-left:6px solid #16a34a;background:#f0fdf4"><h2>🧹 Twój regał w tym miesiącu</h2>'+
+      (done?'<div class="mut small">✅ Zrobione – dziękujemy!</div>':
+      '<div class="mut small">Posprzątaj, sprawdź terminy (na '+nn+') i ułóż towar wg FIFO.<br>Twoja wylosowana noc: <b>'+fmtD(mine).slice(0,5)+'</b> · termin do <b>'+REGAL_DEADLINE+'.'+mk.slice(5,7)+'</b>.<br>Nie wyjdzie tej nocy? Spokojnie – możesz zrobić w innym terminie do 20-tego i odhaczyć na telefonie służbowym.</div>')+'</div>';
+  }
+  const rows=Object.keys(p.picks||{});
+  if(rows.length)h+='<div class="card"><h2>🧹 Regały – kto kiedy</h2><div class="mut small" style="margin-bottom:6px">Terminy na ten miesiąc – żeby nikt nie był zaskoczony.</div>'+rows.sort((a,b)=>p.picks[a].localeCompare(p.picks[b])).map(n=>'<div class="pi">• <b>'+esc(n)+'</b> – noc '+fmtD(p.picks[n]).slice(0,5)+(regalDone(mk,n)?' <span class="mut small">✅ zrobione</span>':'')+'</div>').join('')+'</div>';
+  return h;
+}
+function regalmgrHTML(){
+  const mk=todayStr().slice(0,7),nn=mkNextName(mk);
+  let h='<div class="card"><h2>🧹 Regały – miesięczne porządki</h2><div class="mut small">Każdy pracownik raz w miesiącu robi swój regał na wylosowanej nocy: sprząta, weryfikuje terminy (na '+nn+') i układa towar wg FIFO. Noce losowane są <b>do 20. dnia miesiąca</b> (termin wykonania). Baner pojawia się na telefonie służbowym w wylosowaną noc; można dokończyć na innej zmianie.</div><label class="chk" style="margin-top:8px"><input type="checkbox" data-act="regaltoggle"'+(cfg.regalOn!==false?' checked':'')+'> Funkcja włączona</label></div>';
+  if(cfg.regalOn===false)return h+'<div class="card mut">Funkcja wyłączona – żadne regały nie są losowane.</div>';
+  const g=graf[mk];
+  if(!g||!g.pub)return h+'<div class="card warn"><h2>🗓️ Brak grafiku</h2><div class="small">Najpierw opublikuj grafik na '+monthName(mkObj(mk)).split(' ')[0]+' – z niego losujemy noce.</div></div>';
+  const p=regal[mk],t=todayStr();
+  h+='<div class="card"><button class="btn" data-act="regaldraw" data-mk="'+mk+'">🎲 '+(p?'Losuj noce od nowa':'Wylosuj noce na '+monthName(mkObj(mk)).split(' ')[0])+'</button>';
+  if(p){h+=(cfg.staff||[]).filter(n=>n!==cfg.depName).map(n=>{const nd=(p.picks||{})[n];
+    if(!nd)return '<div class="pi">• <b>'+esc(n)+'</b> <span class="mut small">– brak nocy w grafiku</span></div>';
+    const d=((p.done||{})[n])||{},cnt=['clean','dates','fifo'].filter(k=>d[k]).length,done=cnt===3;
+    const st=done?'✅ zrobione'+(d.at?' '+fmtD(dstr(new Date(d.at))).slice(0,5):''):(nd<t?'<b style="color:var(--bad)">zaległe · '+cnt+'/3</b>':'noc '+fmtD(nd).slice(0,5)+(cnt?' · '+cnt+'/3':''));
+    return '<div class="pi">• <b>'+esc(n)+'</b> – '+st+'</div>';}).join('')+(cfg.depName&&(cfg.staff||[]).includes(cfg.depName)?'<div class="mut small" style="margin-top:6px">Pominięci: '+esc(cfg.depName)+' (zastępca)</div>':'');}
+  else h+='<div class="mut small" style="margin-top:8px">Jeszcze nie wylosowano. Zrobi to też samo telefon służbowy.</div>';
+  return h+'</div>';
+}
 let graf=LS.get('pz_graf',{});
 const saveGraf=()=>LS.set('pz_graf',graf);
+let regal=LS.get('pz_regal',{});
+const saveRegal=()=>LS.set('pz_regal',regal);
 let grBrush='D',grView=null,grMine='';
 const GRC={D:{l:'D',bg:'#fff4d6',fg:'#b45309'},N:{l:'N',bg:'#e0e7ff',fg:'#1e3a8a'},U:{l:'U',bg:'#efe7ff',fg:'#7c3aed'}};
 const addDays=(ds,n)=>{const x=new Date(ds+'T12:00');x.setDate(x.getDate()+n);return dstr(x)};
@@ -918,6 +977,7 @@ function privHomeHTML(){
   const nm=schTarget(),open=schIsOpen(),left=schLeft(),mn=monthName(nm).split(' ')[0],sent=!!((sched[skey(nm)]||{})[me]);
   {const t=todayStr(),lim=Date.now()-7*864e5,mine=swaps.filter(x=>(x.from===me||x.to===me)&&(!x.mgr||(x.mgr.at||0)>lim||(x.d1||'')>=t)).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,3);
    if(mine.length)h+='<div class="card"><h2>🔄 Twoje prośby o zamianę</h2>'+mine.map(x=>'<div class="pi">'+esc(swTxt(x))+'<br><b class="small">'+esc(swStatus(x))+'</b></div>').join('')+'</div>';}
+  h+=regalPrivHTML();
   h+=kudHomeHTML();
   h+='<div class="tg">'+
     tileHTML('graf','👥','c1','Grafik','Cały zespół')+
@@ -968,6 +1028,7 @@ function homeHTML(){
    if(dD||nN)h+='<button class="crew" data-act="graf"><span class="t">Dziś na zmianie</span><span class="r"><em>☀️ dzień</em><b>'+esc((dD||[]).join(', ')||'—')+'</b></span><span class="r"><em>🌙 noc</em><b>'+esc((nN||[]).join(', ')||'—')+'</b></span></button>';}
   {const L=ordersFor(shiftKeyAt(Date.now()));if(L.length)h+='<div class="card warn" style="border-left:6px solid #7c5cff"><h2>📌 Polecenia na tę zmianę</h2>'+L.map(o=>'<div class="pi">• '+esc(o.txt)+' <span class="mut small">– '+esc(o.by||'kierownik')+'</span></div>').join('')+'</div>';}
   {const as=tst.assign[shiftKeyAt(Date.now())];if(as&&as.ids.filter(taskById).length)h+='<div class="card"><h2>🎯 Zadania tej zmiany</h2>'+as.ids.filter(taskById).map(id=>'<div class="pi">'+(tst.pending[id]?'• ':'✅ ')+esc(taskById(id).t)+'</div>').join('')+'</div>';}
+  h+=regalHomeHTML();
   const cm=todayStr().slice(0,7),nmk=skey(nextMonth()),pub=(graf[cm]&&graf[cm].pub)||(graf[nmk]&&graf[nmk].pub);
   const nb=swaps.filter(x=>x.bOk!==false&&!x.mgr).length,due=dueExps().length,soon=exps.filter(e=>!e.done&&e.date>todayStr()).length;
   const nm=schTarget(),open=schIsOpen(),left=schLeft(),mn=monthName(nm).split(' ')[0];
@@ -2240,6 +2301,7 @@ function panelHTML(){
       tileHTML('empcard','👤','c7','Karta pracownika','Wszystko o 1 osobie – do rozmowy')+
       tileHTML('contests','🏁','c5','Konkursy',(()=>{const L=conList();const pub=L.filter(c=>c.pub).length;return L.length?(pub?pub+' opublikowany(ch)':L.length+' roboczy(ch)'):'Rankingi i konkursy'})())+
       tileHTML('annboard','📣','c6','Tablica ogłoszeń',(()=>{const n=annActive().length;return n?n+' na telefonach zespołu':'Ogłoś konkurs lub komunikat'})())+
+      tileHTML('regalmgr','🧹','c3','Regały',(()=>{if(cfg.regalOn===false)return 'Wyłączone';const mk=todayStr().slice(0,7),p=regal[mk];if(!p)return 'Miesięczne porządki – losowanie';const due=Object.keys(p.picks||{}).filter(n=>!regalDone(mk,n)&&p.picks[n]<=todayStr()).length;return due?{t:due+' '+plural(due,'regał do zrobienia','regały do zrobienia','regałów do zrobienia'),r:1}:'Plan na ten miesiąc gotowy'})())+
       tileHTML('rushmgr','⚡','c1','Przeklikiwanie wg osób',(()=>{const n=fastByPerson(todayStr().slice(0,7)).filter(x=>x.fast>0).length;return n?{t:n+' '+plural(n,'osoba do sprawdzenia','osoby do sprawdzenia','osób do sprawdzenia'),r:1}:'Bez sygnałów w tym miesiącu'})())+
       tileHTML('hoursmgr','⏱️','c5','Godziny z grafiku','Do wypłat · Excel, PDF')+
       tileHTML('kudos','🏆','c4','Wyróżnienia',kudPending().length?{t:'Do zatwierdzenia',r:1}:'Tydzień i miesiąc',kudPending().length||'')+
@@ -2395,12 +2457,12 @@ function render(){
   if(route.name==='form'&&!draft)route={name:'home'};
   if(sync.role==='staff'&&route.name==='sch')route={name:'home'};
   if(route.name==='set'&&!cfgEdit)route={name:'home'};
-  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','month','wastemgr','rushmgr','empcard','contests','annboard','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
+  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','month','wastemgr','rushmgr','empcard','contests','annboard','regalmgr','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
   if(sync.role==='priv'&&!['home','graf','swap','sch','myhours','mykudos','mycontests','guide','intro'].concat(isDep()?['exp','expmgr','swapmgr','taskmgr','dtasks','dhist','ddetail','orders']:[]).includes(route.name))route={name:'home'};
   if(isDep()&&route.name==='exp'&&!expBy&&me)expBy=me;
   if(['myhours','mykudos'].includes(route.name)&&(sync.role!=='priv'||!me))route={name:'home'};
   if(sync.role==='priv'){if(!schBy&&me)schBy=me;if(!grMine&&me)grMine=me}
-  const titles={intro:'Jak to działa',orders:'Polecenia na zmianę',devs:'Aplikacja u pracowników',dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',hoursmgr:'Godziny z grafiku',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',month:'Raport miesięczny',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',summary:'Podsumowanie tygodnia',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',annboard:'Tablica ogłoszeń',done:'Zapisano'};
+  const titles={intro:'Jak to działa',orders:'Polecenia na zmianę',devs:'Aplikacja u pracowników',dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',hoursmgr:'Godziny z grafiku',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',month:'Raport miesięczny',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',summary:'Podsumowanie tygodnia',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',annboard:'Tablica ogłoszeń',regalmgr:'Regały',done:'Zapisano'};
   $('#title').textContent=titles[route.name]||'';
   $('#back').style.visibility=route.name==='home'?'hidden':'visible';
   prog.hidden=route.name!=='form';
@@ -2426,6 +2488,7 @@ function render(){
     case 'empcard':m.innerHTML=pdfHead('Karta pracownika')+empCardHTML();break;
     case 'contests':m.innerHTML=pdfHead('Konkursy')+contestsHTML();break;
     case 'annboard':m.innerHTML=annboardHTML();break;
+    case 'regalmgr':m.innerHTML=pdfHead('Regały – miesięczne porządki')+regalmgrHTML();break;
     case 'mycontests':m.innerHTML=myContestsHTML();break;
     case 'practice':m.innerHTML=practiceHTML();break;
     case 'kudos':m.innerHTML=kudosHTML();break;
@@ -2722,7 +2785,7 @@ function saveCfg(){
     })).filter(s=>s.items.length);
     if(!lists[kind].length){toast('Lista jest pusta: '+KIND[kind]);return}
   }
-  cfg={depName:c.staff.includes(c.depName)?c.depName:'',goalSplit:clampInt(c.goalSplit==null?70:c.goalSplit,0,100,70),guide:String(c.guide||'').replace(/\r/g,'').trim(),schRules:c.schRules==null?SCH_RULES_DEF:String(c.schRules).replace(/\r/g,'').trim(),fun:c.fun!==false,drawFill:c.drawFill!==false,minCrew:clampInt(c.minCrew,1,30,MIN_CREW_DEF),uOverlap:clampInt(c.uOverlap,0,31,0),waste:(c.waste||[]).filter(w=>String(w.name||'').trim()).map(w=>({id:w.id,name:String(w.name).trim(),goal:w.goal||''})),tasks:saveTasks(c),taskLimit:{D:clampInt((c.taskLimit||{}).D,0,5,1),N:clampInt((c.taskLimit||{}).N,0,5,2)},auditOn:cfg.auditOn!==false,ver:4,listsVer:4,station:String(c.station||'').trim(),managerPin:pin,staff,randomPhotos:clampInt(c.randomPhotos,0,10,2),photoLimit:clampInt(c.photoLimit,15,900,60),tapGap:clampInt(c.tapGap,0,10,2),expWarn:clampInt(c.expWarn==null?10:c.expWarn,1,60,10),salesPhoto:!!c.salesPhoto,revoked:Array.isArray(c.revoked)?c.revoked.map(String):[],contests:Array.isArray(c.contests)?c.contests:[],announcements:Array.isArray(c.announcements)?c.announcements:[],goals,lists};
+  cfg={depName:c.staff.includes(c.depName)?c.depName:'',goalSplit:clampInt(c.goalSplit==null?70:c.goalSplit,0,100,70),guide:String(c.guide||'').replace(/\r/g,'').trim(),schRules:c.schRules==null?SCH_RULES_DEF:String(c.schRules).replace(/\r/g,'').trim(),fun:c.fun!==false,drawFill:c.drawFill!==false,minCrew:clampInt(c.minCrew,1,30,MIN_CREW_DEF),uOverlap:clampInt(c.uOverlap,0,31,0),waste:(c.waste||[]).filter(w=>String(w.name||'').trim()).map(w=>({id:w.id,name:String(w.name).trim(),goal:w.goal||''})),tasks:saveTasks(c),taskLimit:{D:clampInt((c.taskLimit||{}).D,0,5,1),N:clampInt((c.taskLimit||{}).N,0,5,2)},auditOn:cfg.auditOn!==false,ver:4,listsVer:4,station:String(c.station||'').trim(),managerPin:pin,staff,randomPhotos:clampInt(c.randomPhotos,0,10,2),photoLimit:clampInt(c.photoLimit,15,900,60),tapGap:clampInt(c.tapGap,0,10,2),expWarn:clampInt(c.expWarn==null?10:c.expWarn,1,60,10),salesPhoto:!!c.salesPhoto,revoked:Array.isArray(c.revoked)?c.revoked.map(String):[],contests:Array.isArray(c.contests)?c.contests:[],announcements:Array.isArray(c.announcements)?c.announcements:[],regalOn:cfg.regalOn!==false,goals,lists};
   LS.set('pz_cfg',cfg);cfgEdit=null;cfgBase=null;mgrUntil=Date.now()+5*60000;
   toast('✅ Zapisano'+(draft?' – zmiany list obowiązują od następnej checklisty':''));
   if(mgrOpen()){cfgEdit=clone(cfg);cfgBase=clone(cfg);setSec=null;edItem=null;route={name:'set'};render();window.scrollTo(0,0)}else go('home');
@@ -2738,7 +2801,7 @@ document.addEventListener('click',async e=>{
       if(route.name==='dtasks'){cfgEdit=null;go('taskmgr');break}
       if(route.name==='ddetail'){go('dhist');break}
       if(route.name==='sch'&&schMgr){schMgr=false;schDraft=null;go('schmgr');break}
-      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','month','wastemgr','rushmgr','empcard','contests','annboard','reset','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
+      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','month','wastemgr','rushmgr','empcard','contests','annboard','regalmgr','reset','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
     case 'home': if(route.name==='set'){if(cfgEdit&&JSON.stringify(cfgEdit)!==JSON.stringify(cfgBase)&&confirm('Masz niezapisane zmiany w ustawieniach. Zapisać je?')){saveCfg();break}cfgEdit=null;setSec=null} go('home'); break;
     case 'hist': go(mgrOpen()?'hist':'lock','panel'); break;
     case 'panel': go(mgrOpen()?'panel':'lock','panel'); break;
@@ -2933,6 +2996,10 @@ document.addEventListener('click',async e=>{
     case 'annback': annSel=null;render();break;
     case 'annpub': {if(!mgrOpen())return;const a=annList().find(x=>x.id===b.dataset.id);if(a){a.pub=!a.pub;a.at=Date.now();LS.set('pz_cfg',cfg);doSync();render()}break}
     case 'anndel': {if(!mgrOpen())return;if(!confirm('Usunąć to ogłoszenie na stałe?'))return;cfg.announcements=annList().filter(x=>x.id!==b.dataset.id);annSel=null;LS.set('pz_cfg',cfg);doSync();render();break}
+    case 'regalmgr': if(!mgrOpen())return;go('regalmgr');break;
+    case 'regaltoggle': if(!mgrOpen())return;cfg.regalOn=b.checked;LS.set('pz_cfg',cfg);doSync();toast(cfg.regalOn?'Regały włączone':'Regały wyłączone');render();break;
+    case 'regaldraw': {if(!mgrOpen())return;if(regal[b.dataset.mk]&&!confirm('Wylosować noce od nowa? Zrobione regały zostają zaliczone.'))return;if(!regalGen(b.dataset.mk)){toast('Brak opublikowanego grafiku');return}render();break}
+    case 'regck': {if(sync.role==='priv')return;const mk=b.dataset.mk,n=b.dataset.n,k=b.dataset.k;if(!regal[mk])return;const D=regal[mk].done||(regal[mk].done={});const d=D[n]||(D[n]={});d[k]=!d[k];if(d.clean&&d.dates&&d.fifo){d.at=Date.now();d.by=(draft&&draft.filler)||''}saveRegal();doSync();render();break}
     case 'connew': if(!mgrOpen())return;conNew();LS.set('pz_cfg',cfg);render();break;
     case 'conopen': conSel=b.dataset.id;render();window.scrollTo(0,0);break;
     case 'conback': conSel=null;render();break;
@@ -3074,7 +3141,7 @@ document.addEventListener('click',async e=>{
     case 'wipe':
       if(!confirm('Usunąć CAŁĄ historię, zdjęcia i ustawienia z tego telefonu?'))return;
       if(!confirm('Na pewno? Tego nie da się cofnąć.'))return;
-      ['pz_ack','pz_cfg','pz_set','pz_hist','pz_draft','pz_exp','pz_sched','pz_audit','pz_tstate','pz_swaps','pz_graf','pz_sync','pz_meta','pz_dirty','pz_phq'].forEach(x=>localStorage.removeItem(x));
+      ['pz_ack','pz_cfg','pz_set','pz_hist','pz_draft','pz_exp','pz_sched','pz_audit','pz_tstate','pz_regal','pz_swaps','pz_graf','pz_sync','pz_meta','pz_dirty','pz_phq'].forEach(x=>localStorage.removeItem(x));
       try{(await db()).close()}catch(err){}
       indexedDB.deleteDatabase('pz');location.reload();break;
   }
@@ -3191,6 +3258,7 @@ function recs(col){switch(col){
   case 'cfg':return [['cfg',cfg]];
   case 'acks':return Object.entries(acks);
   case 'tst':return [['tst',tst]];
+  case 'regal':return Object.entries(regal);
   case 'hist':return hist.map(r=>[r.id,r]);
   case 'exps':return exps.map(e=>[e.id,e]);
   case 'swaps':return swaps.map(x=>[x.id,x]);
@@ -3201,8 +3269,8 @@ function recs(col){switch(col){
   case 'audits':return Object.entries(audits);
   case 'sched':return Object.entries(sched).flatMap(([m,o])=>Object.entries(o||{}).map(([n,v])=>[m+'|'+n,v]));
 }return[]}
-const COLKEY={orders:'pz_orders',devs:'pz_devs',kudos:'pz_kudos',acks:'pz_ack',cfg:'pz_cfg',hist:'pz_hist',exps:'pz_exp',swaps:'pz_swaps',graf:'pz_graf',sched:'pz_sched',audits:'pz_audit',tst:'pz_tstate'};
-function colVal(c){return {orders,devs,kudos,acks,cfg,hist,exps,swaps,graf,sched,audits,tst}[c]}
+const COLKEY={orders:'pz_orders',devs:'pz_devs',kudos:'pz_kudos',acks:'pz_ack',cfg:'pz_cfg',hist:'pz_hist',exps:'pz_exp',swaps:'pz_swaps',graf:'pz_graf',sched:'pz_sched',audits:'pz_audit',tst:'pz_tstate',regal:'pz_regal'};
+function colVal(c){return {orders,devs,kudos,acks,cfg,hist,exps,swaps,graf,sched,audits,tst,regal}[c]}
 function flushScan(){if(!syncOn()||!sync.init){scanQ.clear();return}scanQ.forEach(c=>scan(c));scanQ.clear()}
 function scan(col){
   if(sync.role==='priv'&&col!=='swaps'&&col!=='sched'&&col!=='devs'&&!(isDep()&&(col==='exps'||col==='graf'||col==='orders'||(col==='cfg'&&localStorage.getItem('pz_deptask')==='1'))))return;/* prywatny telefon wysyła tylko zamiany i propozycje */
@@ -3228,6 +3296,7 @@ function applyRec(col,id,data){
     case 'devs':if(data)devs[id]=data;else delete devs[id];break;
     case 'graf':if(data)graf[id]=data;else delete graf[id];break;
     case 'audits':if(data)audits[id]=data;else delete audits[id];break;
+    case 'regal':if(data)regal[id]=data;else delete regal[id];break;
     case 'sched':{const p=id.indexOf('|'),m=id.slice(0,p),n=id.slice(p+1);if(!sched[m])sched[m]={};if(data)sched[m][n]=data;else delete sched[m][n];break}
   }
 }
