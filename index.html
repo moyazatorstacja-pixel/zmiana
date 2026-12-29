@@ -207,6 +207,19 @@ textarea,input,select{border-radius:12px;font-size:17px}
 .crew .r{display:flex;gap:10px;align-items:baseline;margin-top:6px;font-size:18px}
 .crew .r em{font-style:normal;opacity:.7;font-size:15px;min-width:52px}
 .crew .r b{font-weight:700}
+.crew .r em{flex:none;width:92px}
+.crew .r.nx{font-size:22px;margin:8px 0 10px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.18)}.crew .r.nx em{opacity:1;font-weight:700;font-size:17px;color:#ffc94d}
+.ann{background:#f1edff;border:1px solid #ddd3ff;border-radius:16px;margin-bottom:10px;overflow:hidden}
+.ann button{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 14px;background:none;border:0;font:inherit;color:inherit;text-align:left}
+.ann .e{font-size:20px}.ann .x{flex:1;min-width:0;line-height:1.25}.ann .x b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:15.5px;line-height:1.2;overflow:hidden}.ann.on .x b{-webkit-line-clamp:unset}
+.ann .x span{display:block;font-size:13px;color:#5b5675;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ann i{font-style:normal;font-size:12px;font-weight:700;background:#6a48f0;color:#fff;border-radius:9px;padding:2px 8px}.ann em{font-style:normal;color:#6a48f0;font-size:18px;font-weight:700}
+.ann .full{padding:0 14px 14px;font-size:15px;line-height:1.45}
+.tg.cp.hm{grid-auto-rows:auto}.tg.cp.hm .tl .s{display:block;margin-top:2px}
+.tg.cp.hm .tl{min-height:68px;padding:12px;border-radius:16px}.tg.cp.hm .tl .i{width:40px;height:40px;font-size:21px}.tg.cp.hm .tl .l{font-size:16px}.tg.cp.hm .tl .s{font-size:12.5px}
+.tg.cp.hm .tl:last-child:nth-child(odd){grid-column:1/-1}
+.tg.cp.hm .tl .n{top:-7px;right:-5px;border:2px solid #fff}
+@media(max-width:350px){.tg.cp.hm .tl{padding:10px 8px;gap:8px}.tg.cp.hm .tl .i{width:34px;height:34px;font-size:18px}.tg.cp.hm .tl .l{font-size:14.5px}}
 .tg{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:12px;margin-bottom:12px}
 .tl{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:left;min-height:128px;padding:14px;border-radius:20px;border:1px solid var(--line);background:#fff;font:inherit;color:var(--asphalt)}
 .tl .i{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:23px}
@@ -420,7 +433,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='4.0',APP_DATE='29.12.2026';
+const APP_VER='4.1',APP_DATE='29.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -1007,18 +1020,18 @@ function privHomeHTML(){
   let dt=d.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'});dt=dt.charAt(0).toUpperCase()+dt.slice(1);
   h+='<div class="hello"><b>'+g+', '+esc(me.split(' ')[0].charAt(0)+me.split(' ')[0].slice(1).toLowerCase())+'!</b><span>'+dt+(cfg.station?' · '+esc(cfg.station):'')+'</span></div>';
   h+=annHomeHTML();
-  {const t=todayStr(),dD=crewOf(t,'D',true),nN=crewOf(t,'N',true);
-   if(dD||nN)h+='<button class="crew" data-act="graf" style="background:#fff;color:inherit;border:1px solid var(--line,#e5e9f0)"><span class="t" style="color:#6b7280">👥 Dziś na zmianie</span><span class="r"><em style="color:#6b7280">☀️ dzień</em><b>'+esc((dD||[]).join(', ')||'—')+'</b></span><span class="r"><em style="color:#6b7280">🌙 noc</em><b>'+esc((nN||[]).join(', ')||'—')+'</b></span></button>';}
   const ms=myShifts(me,14);
   h+='<button class="crew" data-act="graf"><span class="t">Twoje najbliższe zmiany</span>'+
-    (ms.length?ms.slice(0,6).map(x=>'<span class="r"><em>'+(x.ds===todayStr()?'dziś':x.ds===addDays(todayStr(),1)?'jutro':new Date(x.ds+'T12:00').toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'numeric'}))+'</em><b>'+(x.c==='D'?'☀️ dzień 7–19':x.c==='N'?'🌙 noc 19–7':'🏖️ urlop')+'</b></span>').join('')
+    (ms.length?ms.slice(0,5).map((x,i)=>'<span class="r'+(i?'':' nx')+'"><em>'+(x.ds===todayStr()?'dziś':x.ds===addDays(todayStr(),1)?'jutro':new Date(x.ds+'T12:00').toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'numeric'}))+'</em><b>'+(x.c==='D'?'☀️ dzień 7–19':x.c==='N'?'🌙 noc 19–7':'🏖️ urlop')+'</b></span>').join('')
       :'<span class="r"><b>Brak zmian w opublikowanym grafiku na 2 tygodnie</b></span>')+'</button>';
+  {const t=todayStr(),dD=crewOf(t,'D',true),nN=crewOf(t,'N',true);
+   if(dD||nN)h+='<button class="crew" data-act="graf" style="background:#fff;color:inherit;border:1px solid var(--line,#e5e9f0)"><span class="t" style="color:#6b7280">👥 Dziś na zmianie</span><span class="r"><em style="color:#6b7280">☀️ dzień</em><b>'+esc((dD||[]).join(', ')||'—')+'</b></span><span class="r"><em style="color:#6b7280">🌙 noc</em><b>'+esc((nN||[]).join(', ')||'—')+'</b></span></button>';}
   const nb=swaps.filter(x=>x.bOk!==false&&!x.mgr&&(x.from===me||x.to===me)).length;
   const nm=schTarget(),open=schIsOpen(),left=schLeft(),mn=monthName(nm).split(' ')[0],sent=!!((sched[skey(nm)]||{})[me]);
   {const t=todayStr(),lim=Date.now()-7*864e5,mine=swaps.filter(x=>(x.from===me||x.to===me)&&(!x.mgr||(x.mgr.at||0)>lim||(x.d1||'')>=t)).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,3);
    if(mine.length)h+='<div class="card"><h2>🔄 Twoje prośby o zamianę</h2>'+mine.map(x=>'<div class="pi">'+esc(swTxt(x))+'<br><b class="small">'+esc(swStatus(x))+'</b></div>').join('')+'</div>';}
   h+=kudHomeHTML();
-  h+='<div class="tg">'+
+  h+='<div class="tg cp hm">'+
     tileHTML('graf','👥','c1','Grafik','Cały zespół')+
     tileHTML('swap','🔄','c2','Zamiany zmian',nb?nb+' czeka na kierownika':'Poproś o zamianę')+
 
@@ -1030,7 +1043,7 @@ function privHomeHTML(){
     tileHTML('sch','✍️','c4','Propozycje grafiku',open?(sent?'Na '+mn+' · wysłane ✓':(left<=5?{t:'Na '+mn+' · zostało '+(left+1)+' '+plural(left+1,'dzień','dni','dni'),r:1}:'Na '+mn+' · do '+schDeadline())):'Od 1. dnia miesiąca',open&&!sent&&left<=5?'!':'',)+
   '</div>';
   if(isDep()){const nsw=swaps.filter(x=>x.bOk!==false&&!x.mgr&&x.from!==me&&x.to!==me).length,d=dueExps().length,u=exps.filter(e=>!e.done).length,lat=hist.filter(r=>r.done&&Date.now()-r.done<24*3600e3),pr=lat.filter(r=>dIssues(r).bad.length||dTexts(r).length).length;
-    h+='<div class="sgrp">🧑‍💼 Dla zastępcy</div><div class="tg">'+
+    h+='<div class="sgrp">🧑‍💼 Dla zastępcy</div><div class="tg cp hm">'+
       tileHTML('dhist','📋','c1','Checklisty zmian',pr?{t:pr+' z uwagami (24 h)',r:1}:lat.length?'Ostatnie 24 h: '+lat.length:'Podgląd list')+
       tileHTML('swapmgr','✅','c2','Zatwierdzanie zamian',nsw?{t:nsw+' do decyzji',r:1}:'Brak nowych',nsw||'')+
       tileHTML('orders','📌','c6','Polecenia na zmianę',(()=>{const n=orders.filter(o=>o&&!o.done&&!o.cancel).length;return n?n+' do zrobienia':'Dodaj zadanie na dziś'})())+
@@ -1072,11 +1085,11 @@ function homeHTML(){
   const nb=swaps.filter(x=>x.bOk!==false&&!x.mgr).length,due=dueExps().length,soon=exps.filter(e=>!e.done&&e.date>todayStr()).length;
   const nm=schTarget(),open=schIsOpen(),left=schLeft(),mn=monthName(nm).split(' ')[0];
   h+=kudHomeHTML();
-  h+='<div class="tg">'+
+  h+='<div class="tg cp hm">'+
     tileHTML('graf','👥','c1','Grafik',pub?'Kto kiedy pracuje':'Jeszcze nie gotowy')+
     tileHTML('swap','🔄','c2','Zamiany zmian',nb?nb+' czeka na kierownika':'Poproś o zamianę')+
     tileHTML('exp','🏷️','c3','Krótkie terminy',due?{t:due+' do zdjęcia dziś',r:1}:soon?soon+' na liście':'Zgłoś produkt',due)+
-    (cfg.regalOn!==false?tileHTML('regal','🧹','c6','Regały',(()=>{const pend=regalPending(cm).length;return pend?{t:pend+' do zrobienia · do '+regalNow(cm).dlT,r:regalLate(cm)?1:0}:'Wszystkie zrobione ✅'})(),regalPending(cm).length||''):'')+
+    (cfg.regalOn!==false?tileHTML('regal','🧹','c6','Regały',(()=>{const pend=regalPending(cm).length;return pend?{t:pend+' do zrobienia · do\u00a0'+regalNow(cm).dlT,r:regalLate(cm)?1:0}:'Wszystkie zrobione ✅'})(),regalPending(cm).length||''):'')+
     (sync.role!=='staff'?tileHTML('sch','✍️','c4','Propozycje grafiku',open?(left<=5?{t:'Na '+mn+' · zostało '+(left+1)+' '+plural(left+1,'dzień','dni','dni'),r:1}:'Na '+mn+' · do '+schDeadline()):'Od 1. dnia miesiąca'):'')+
     (guideSections().length?tileHTML('guide','📖','c5','Ściągawka','Super MOYA, flota, telefony'):'')+
   '</div>';
@@ -1916,11 +1929,20 @@ function annCardHTML(a){
   const body=String(a.body||'').trim()?'<div class="small" style="white-space:pre-wrap;margin-top:4px">'+esc(a.body)+'</div>':'';
   return '<div class="card" style="border-left:6px solid #7c5cff;background:#f6f4ff"><h2>📣 '+esc(a.title||'Ogłoszenie')+'</h2>'+body+prize+term+'</div>';
 }
-function annHomeHTML(){return annActive().map(a=>annCardHTML(a)).join('')}
+/* na ekranie głównym: wąski pasek, pełna treść po dotknięciu */
+const annOpen={};
+function annIsNew(a){return sync.role==='priv'?(LS.get('pz_annseen',{})||{})[a.id]!==(a.at||1):Date.now()-(a.at||0)<48*3600e3}
+function annHomeHTML(){return annActive().map(a=>{
+  const o=!!annOpen[a.id],t=todayStr(),pr=String(a.prize||'').trim(),
+    sub=[a.from&&a.from>t?'od '+fmtD(a.from).slice(0,5):a.to?'do '+fmtD(a.to).slice(0,5):'',pr?'🎁 '+pr:''].filter(Boolean).join(' · ')||'Dotknij, żeby przeczytać';
+  const body=String(a.body||'').trim();
+  return '<div class="ann'+(o?' on':'')+'"><button data-act="anntog" data-id="'+esc(a.id)+'" aria-expanded="'+o+'"><span class="e">📣</span><span class="x"><b>'+esc(a.title||'Ogłoszenie')+'</b>'+(o?'':'<span>'+esc(sub)+'</span>')+'</span>'+(!o&&annIsNew(a)?'<i>nowe</i>':'')+'<em>'+(o?'⌃':'⌄')+'</em></button>'+
+    (o?'<div class="full">'+(body?'<div style="white-space:pre-wrap">'+esc(body)+'</div>':'')+(pr?'<div class="pi" style="margin-top:8px">🎁 <b>Nagroda:</b> '+esc(pr)+'</div>':'')+(a.from||a.to?'<div class="mut small" style="margin-top:6px">🗓️ '+(a.from?'od '+fmtD(a.from).slice(0,5)+' ':'')+(a.to?'do '+fmtD(a.to).slice(0,5):'')+'</div>':'')+'</div>':'')+'</div>';
+}).join('')}
 function annboardHTML(){
   if(annSel){const a=annList().find(x=>x.id===annSel);if(a)return annEditHTML(a);annSel=null}
   const L=annList();
-  let h='<div class="card"><h2>📣 Tablica ogłoszeń</h2><div class="mut small">Komunikaty dla zespołu – konkursy, dostawy, zmiany zasad. Opublikowane pokazują się na telefonach pracowników i służbowym jako baner na ekranie głównym.</div><button class="btn" data-act="annnew">＋ Nowe ogłoszenie</button></div>';
+  let h='<div class="card"><h2>📣 Tablica ogłoszeń</h2><div class="mut small">Komunikaty dla zespołu – konkursy, dostawy, zmiany zasad. Opublikowane pokazują się na telefonach pracowników i służbowym jako wąski pasek na górze ekranu głównego – po dotknięciu rozwija się cała treść.</div><button class="btn" data-act="annnew">＋ Nowe ogłoszenie</button></div>';
   if(!L.length)return h+'<div class="card mut">Jeszcze nie ma żadnego ogłoszenia.</div>';
   L.slice().reverse().forEach(a=>{
     h+='<button class="hi" data-act="annopen" data-id="'+a.id+'"><span class="ic">📣</span><span class="t"><b>'+esc(a.title||'(bez tytułu)')+'</b>'+((a.from||a.to)?'<br><span class="mut small">'+esc((a.from?fmtD(a.from).slice(0,5):'')+(a.to?'–'+fmtD(a.to).slice(0,5):''))+'</span>':'')+'</span><span class="badge'+(a.pub?'':' w')+'">'+(a.pub?'opublikowane':'robocze')+'</span></button>';
@@ -1934,7 +1956,7 @@ function annEditHTML(a){
     '<label class="fld">Nagroda (opcjonalnie)<input data-ann="prize" value="'+esc(a.prize||'')+'" placeholder="np. bon 100 zł, dzień wolny"></label>'+
     '<div class="grid2" style="margin:10px 0 0"><label class="fld" style="margin:0">Od (opcjonalnie)<input type="date" data-ann="from" value="'+esc(a.from||'')+'"></label><label class="fld" style="margin:0">Do (opcjonalnie)<input type="date" data-ann="to" value="'+esc(a.to||'')+'"></label></div>'+
     '<div class="mut small" style="margin-top:6px">Po dacie „Do” ogłoszenie samo zniknie z telefonów.</div></div>';
-  h+='<div class="card"><h2>👁️ Podgląd (tak zobaczy zespół)</h2>'+annCardHTML(a)+'</div>';
+  h+='<div class="card"><h2>👁️ Podgląd (po rozwinięciu paska)</h2>'+annCardHTML(a)+'</div>';
   h+='<div class="card"><button class="btn'+(a.pub?' ghost':'')+'" data-act="annpub" data-id="'+a.id+'">'+(a.pub?'🙈 Ukryj zespołowi':'📣 Opublikuj zespołowi')+'</button>'+
     '<div class="mut small" style="margin:8px 0">'+(a.pub?'Widoczne na telefonach pracowników i służbowym.':'Na razie widzisz je tylko Ty.')+'</div>'+
     '<button class="btn red" data-act="anndel" data-id="'+a.id+'">🗑️ Usuń ogłoszenie</button></div>';
@@ -2907,6 +2929,7 @@ document.addEventListener('click',async e=>{
     case 'rushmgr': if(!mgrOpen())return;rushMk=null;go('rushmgr');break;
     case 'empcard': if(!mgrOpen())return;empMk=null;go('empcard');break;
     case 'contests': if(!mgrOpen())return;conSel=null;go('contests');break;
+    case 'anntog': {const id=b.dataset.id,a=annList().find(x=>x.id===id);if(!a)return;annOpen[id]=!annOpen[id];if(annOpen[id]){const S=LS.get('pz_annseen',{})||{},N={};annList().forEach(x=>{if(S[x.id])N[x.id]=S[x.id]});N[id]=a.at||1;LS.set('pz_annseen',N)}render();break}
     case 'annboard': if(!mgrOpen())return;annSel=null;go('annboard');break;
     case 'annnew': if(!mgrOpen())return;annNew();render();break;
     case 'annopen': if(!mgrOpen())return;annSel=b.dataset.id;render();break;
