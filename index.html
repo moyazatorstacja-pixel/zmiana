@@ -433,7 +433,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='4.1',APP_DATE='29.12.2026';
+const APP_VER='4.2',APP_DATE='29.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -1515,7 +1515,7 @@ function schHTML(){
   return h;
 }
 function schMgrHTML(){
-  const v=schView||schTarget(),k=skey(v),n=daysIn(v),data=sched[k]||{};
+  const v=schView||nextMonth(),k=skey(v),n=daysIn(v),data=sched[k]||{};
   const staff=[...new Set([...cfg.staff,...Object.keys(data)])];
   const sub=staff.filter(x=>data[x]),miss=staff.filter(x=>!data[x]);
   let h='<div class="card"><div class="seg"><button class="segb" data-act="schm" data-v="-1">‹</button><button class="segb on" style="flex:3">'+esc(monthName(v))+'</button><button class="segb" data-act="schm" data-v="1">›</button></div>'+
@@ -1534,8 +1534,40 @@ function schMgrHTML(){
     (conf.length?'<div class="pi" style="color:var(--bad)">⚠️ Za mało dostępnych osób (&lt; '+need+'): '+conf.map(d=>d+'.').join(', ')+'</div>':'')+'</div>';
   const notes=staff.filter(x=>data[x]&&(data[x].note||String(data[x].shifts||'').trim()));
   if(notes.length)h+='<div class="card"><h2>📝 Uwagi</h2>'+notes.map(x=>'<div class="pi"><b>'+esc(x)+'</b>'+(String(data[x].shifts||'').trim()?' · chce '+esc(data[x].shifts)+' zmian':'')+(data[x].note?'<br>'+esc(data[x].note):'')+'</div>').join('')+'</div>';
-  h+='<button class="btn" data-act="schcopy">📋 Kopiuj tabelę do Excela</button>';
+  h+=zasHTML(v);
   return h;
+}
+/* ===== prośby → Excel, zakładka ZASADY, sekcja 6 (Wolne X | Urlop U | Uwagi) ===== */
+let zasEdit=false;
+const zasN=x=>String(x||'').trim().toUpperCase().replace(/\s+/g,' ');
+function zasOrder(){
+  const own=LS.get('pz_zasorder',null);if(Array.isArray(own)&&own.length)return own;
+  const k=Object.keys(graf).filter(x=>graf[x]&&Object.keys(graf[x].rows||{}).length).sort().pop();
+  return (k?Object.keys(graf[k].rows):cfg.staff).map(zasN);
+}
+function zasRows(v){
+  const data=sched[skey(v)]||{},by={};Object.keys(data).forEach(n=>by[zasN(n)]=data[n]);
+  const ord=zasOrder(),rows=ord.map(n=>{
+    const q=by[n];if(!q)return{n,x:'',u:'',t:'',no:1};
+    const ds=c=>Object.keys(q.days||{}).filter(d=>q.days[d]===c).map(Number).sort((a,b)=>a-b).join(', ');
+    const D=ds('D'),N=ds('N'),t=[String(q.shifts||'').trim()?String(q.shifts).trim()+' zmian':'',D?'chce dzień: '+D:'',N?'chce noc: '+N:'',String(q.note||'').trim()?'uwaga: '+String(q.note).replace(/\s+/g,' ').trim():''].filter(Boolean).join('; ');
+    return{n,x:ds('W'),u:ds('U'),t};
+  });
+  return{rows,extra:Object.keys(by).filter(n=>!ord.includes(n))};
+}
+const zasTSV=v=>zasRows(v).rows.map(q=>[q.x,q.u,q.t].join('\t')).join('\r\n');
+function zasHTML(v){
+  const Z=zasRows(v),first=Z.rows[0]?Z.rows[0].n:'';
+  let h='<div class="card"><h2>📗 Do Excela – ZASADY, sekcja 6</h2>';
+  if(Z.extra.length)h+='<div class="pi" style="color:var(--bad)">⚠️ Nie ma na liście z Excela: <b>'+Z.extra.map(esc).join(', ')+'</b>. Te prośby się nie skopiują – popraw kolejność poniżej.</div>';
+  h+='<div class="scroll"><table class="ht"><tr><th>Pracownik</th><th>Wolne (X)</th><th>Urlop (U)</th><th style="text-align:left">Uwagi</th></tr>'+
+    Z.rows.map(q=>'<tr><td>'+esc(q.n)+'</td><td>'+(q.no?'<span class="mut small">brak zgłoszenia</span>':esc(q.x)||'–')+'</td><td>'+(q.no?'':esc(q.u)||'–')+'</td><td style="text-align:left">'+esc(q.t)+'</td></tr>').join('')+'</table></div>'+
+    '<button class="btn" style="margin-top:12px" data-act="zascopy">📋 Kopiuj do ZASAD</button>'+
+    '<div class="small" style="margin-top:10px">1. W żółtej komórce sekcji 6 wpisz <b>01.'+String(v.m+1).padStart(2,'0')+'.'+v.y+'</b><br>2. Kliknij komórkę <b>Wolne (X)</b> w wierszu <b>'+esc(first)+'</b> i naciśnij <b>Ctrl+V</b><br>3. Sprawdź obok podgląd miesiąca</div>'+
+    '<div class="mut small" style="margin-top:8px">Wklejenie zastępuje wszystkie trzy kolumny. Własne dopiski dodaj po wklejeniu.</div>';
+  h+=zasEdit?'<label class="fld" style="margin-top:12px">Kolejność osób jak w Excelu (jedna w wierszu)<textarea id="zasord" rows="10">'+esc(zasOrder().join('\n'))+'</textarea></label><button class="btn sm" data-act="zassave">Zapisz kolejność</button>'
+    :'<button class="btn ghost sm" style="margin-top:12px" data-act="zasedit">↕ Popraw kolejność osób</button>';
+  return h+'</div><button class="btn ghost" data-act="schcopy">Kopiuj tabelę z dniami w kolumnach</button>';
 }
 function schTSV(v){
   const k=skey(v),n=daysIn(v),data=sched[k]||{},staff=[...new Set([...cfg.staff,...Object.keys(data)])];
@@ -2832,8 +2864,8 @@ document.addEventListener('click',async e=>{
     case 'audittoggle': cfg.auditOn=b.checked;LS.set('pz_cfg',cfg);toast(cfg.auditOn?'Audyty włączone':'Audyty wyłączone');break;
     case 'auditnow': if(draft){toast('Najpierw dokończ lub usuń rozpoczętą checklistę');return}draft=newDraft('audit');saveDraft();go('form');break;
     case 'sch': schMgr=false;schDraft=null;schBy='';go('sch'); break;
-    case 'schmgr': schView=schView||schTarget();go(mgrOpen()?'schmgr':'lock','panel'); break;
-    case 'schm': {const v=schView||schTarget(),m=v.m+(+b.dataset.v);schView={y:v.y+Math.floor(m/12),m:((m%12)+12)%12};render();break}
+    case 'schmgr': zasEdit=false;schView=schView||nextMonth();go(mgrOpen()?'schmgr':'lock','panel'); break;
+    case 'schm': {const v=schView||nextMonth(),m=v.m+(+b.dataset.v);schView={y:v.y+Math.floor(m/12),m:((m%12)+12)%12};render();break}
     case 'schedit': schMgr=true;schBy=b.dataset.v;schDraft=null;go('sch');break;
     case 'schbrush': schBrush=b.dataset.v;render();break;
     case 'schday': {const d=b.dataset.d;if(schDraft.days[d]===schBrush){delete schDraft.days[d];render();break}
@@ -2855,6 +2887,10 @@ document.addEventListener('click',async e=>{
       if(schMgr){schMgr=false;schDraft=null;go('schmgr')}else{schDraft=null;render()}
       break;
     }
+    case 'zascopy': {const v=schView||nextMonth(),Z=zasRows(v);if(Z.extra.length&&!confirm('Pominięte zostaną prośby: '+Z.extra.join(', ')+'. Kopiować mimo to?'))return;
+      try{await navigator.clipboard.writeText(zasTSV(v));toast('Skopiowano – kliknij Wolne (X) przy '+(Z.rows[0]||{}).n+' i Ctrl+V')}catch(err){toast('Nie udało się skopiować')}break}
+    case 'zasedit': zasEdit=true;render();break;
+    case 'zassave': {const L=document.getElementById('zasord').value.split('\n').map(x=>zasN(x.split('\t')[0])).filter(Boolean);if(new Set(L).size!==L.length){toast('Ta sama osoba jest wpisana dwa razy');return}LS.set('pz_zasorder',L.length?L:null);zasEdit=false;toast('Zapisano kolejność');render();break}
     case 'schcopy': {const t=schTSV(schView||nextMonth());try{await navigator.clipboard.writeText(t);toast('Skopiowano – wklej w Excelu (Ctrl+V)')}catch(err){toast('Nie udało się skopiować')}break}
     case 'expmgr': go(mgrOpen()||isDep()?'expmgr':'lock','panel'); break;
     case 'dhist': if(isDep()){dhFilter=dhFilter||'all';dhLimit=40;go('dhist')}break;
