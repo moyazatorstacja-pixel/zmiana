@@ -106,6 +106,7 @@ h2+.pi,.mut+.pi{border-top:0}
 .gb{height:10px;background:var(--bg);border-radius:6px;overflow:hidden;margin:4px 0 2px}
 .gb i{display:block;height:100%;background:var(--ok)}
 .ed{display:flex;gap:6px;margin-top:6px;align-items:center}
+.mtabs{display:flex;gap:4px;background:#e4e8ef;border-radius:14px;padding:4px;margin-bottom:12px}.mtabs button{flex:1;min-width:0;border:0;background:none;border-radius:11px;padding:11px 4px;font:inherit;font-size:15px;font-weight:600;color:#4b5563}.mtabs button.on{background:#fff;color:var(--navy);font-weight:700}.mtabs i{font-style:normal;background:var(--bad);color:#fff;border-radius:9px;font-size:11px;padding:1px 6px;margin-left:5px;vertical-align:1px}
 .tg.cp .tl{min-height:0;padding:11px 12px;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px}.tg.cp .tl .i{flex:none;width:36px;height:36px;font-size:19px;margin:0}.tg.cp .tl .l{font-size:14.5px;line-height:1.2}.tg.cp .tl .s{font-size:12px;line-height:1.25}.tg.cp{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.tg.cp .tl>span:last-child{min-width:0;line-height:1.2}.tg.cp .tl .n{top:6px;right:6px;min-width:22px;height:22px;font-size:12px}
 .sgrp{font-size:13px;font-weight:700;color:#6b7280;margin:16px 6px 6px}
 .slist{padding:4px 0}.srow{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;border-bottom:1px solid #eef1f5;padding:12px 16px;text-align:left;cursor:pointer;font:inherit;color:inherit}.srow:last-child{border-bottom:0}
@@ -419,7 +420,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='3.9',APP_DATE='29.12.2026';
+const APP_VER='4.0',APP_DATE='29.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -658,7 +659,7 @@ const saveSwaps=()=>LS.set('pz_swaps',swaps);
 let orders=LS.get('pz_orders',[]);const saveOrders=()=>LS.set('pz_orders',orders);
 const SH_TXT={any:'obie zmiany',D:'☀️ dzień',N:'🌙 noc'};
 function ordersFor(sk){if(!sk)return[];const ds=keyDate(sk),sh=keySh(sk);return orders.filter(o=>o&&!o.done&&!o.cancel&&o.from<=ds&&(o.shift==='any'||o.shift===sh)).sort((a,b)=>a.at-b.at)}
-let swDraft=null,pendingRef=null,sumWeek=null;
+let swDraft=null,pendingRef=null;
 const swTxt=x=>x.type==='give'?x.from+' oddaje zmianę '+shiftName(x.s1).split(' ')[0]+' '+fmtD(x.d1)+' → przejmuje '+x.to:x.from+' ('+shiftName(x.s1).split(' ')[0]+' '+fmtD(x.d1)+') ⇄ '+x.to+' ('+shiftName(x.s2).split(' ')[0]+' '+fmtD(x.d2)+')';
 const swStatus=x=>x.mgr?(x.mgr.ok?'✅ zatwierdzona'+(x.applied?' · grafik zaktualizowany':''):'❌ odrzucona')+(x.mgr.note?' – '+x.mgr.note:''):x.bOk===false?'❌ '+x.to+' odmówił/a':'⏳ czeka na kierownika';
 let draft=LS.get('pz_draft',null);
@@ -1629,42 +1630,6 @@ function swapMgrHTML(){
       '<input data-swnote="'+x.id+'" placeholder="Komentarz (opcjonalnie)" style="margin-top:6px"><div class="chips" style="margin-top:6px"><button class="chip" data-act="swm" data-id="'+x.id+'" data-v="1">✅ Zatwierdź</button><button class="chip" data-act="swm" data-id="'+x.id+'" data-v="0">❌ Odrzuć</button></div></div>'}).join(''):'<div class="mut small">Brak.</div>')+'</div>'+
     '<div class="card"><h2>📋 Historia</h2>'+(other.length?other.map(x=>'<div class="pi">'+esc(swTxt(x))+'<br><span class="small">'+esc(swStatus(x))+' · '+fmt(x.at)+'</span></div>').join(''):'<div class="mut small">Brak.</div>')+'</div>';
 }
-function weekSummary(wk){
-  const st=new Date(wk+'T00:00').getTime(),en=st+7*864e5,in7=r=>r.done>=st&&r.done<en,rs=hist.filter(in7);
-  const cnt=(k,sh)=>rs.filter(r=>r.kind===k&&r.shift===sh&&!r.abandoned).length;
-  const aud=rs.filter(r=>r.kind==='audit'),au=audits[wk];
-  const tasks=rs.filter(r=>r.kind==='end').flatMap(r=>r.taskDone||[]),tOk=tasks.filter(x=>x.ok).length;
-  const mm=rs.reduce((a,r)=>a+mismatches(r).length,0),bl=rs.reduce((a,r)=>a+(r.blocked||0),0),lt=rs.reduce((a,r)=>a+lateCount(r),0),old=rs.reduce((a,r)=>a+(r.oldPhotos||0)+(r.galBlocked||0),0);
-  const lateF=rs.filter(r=>r.lateFinish).length,ab=rs.filter(r=>r.abandoned).length;
-  const sales={},waste={};rs.filter(r=>r.kind==='end').forEach(r=>{for(const id in r.sales||{})sales[id]=(sales[id]||0)+(+r.sales[id]||0);for(const id in r.waste||{})waste[id]=(waste[id]||0)+(+r.waste[id]||0)});
-  const probs={};rs.filter(r=>r.kind==='start').forEach(r=>eachItem(r,(s,it,k,v)=>{if(v&&v.s==='bad')probs[it.t]=(probs[it.t]||0)+1}));
-  const top=Object.entries(probs).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  const expD=exps.filter(e=>e.done&&e.done.at>=st&&e.done.at<en),expLate=expD.filter(e=>dstr(new Date(e.done.at))>e.date).length;
-  const avgM=k=>{const xs=rs.filter(r=>r.kind===k&&r.ped&&r.motionOk&&!r.abandoned);return xs.length?Math.round(xs.reduce((a,r)=>a+(r.steps||0),0)/xs.length*M_PER_STEP):null};
-  const mv={start:avgM('start'),end:avgM('end'),audit:avgM('audit')};
-  return{st,en,cnt,aud,au,tasks,tOk,mm,bl,lt,old,lateF,ab,sales,waste,top,expD,expLate,mv,n:rs.length};
-}
-function sumText(wk){
-  const S=weekSummary(wk),e=new Date(S.en-864e5),L=[];
-  L.push('📈 *PODSUMOWANIE TYGODNIA*'+(cfg.station?' – '+cfg.station:''));
-  L.push(fmtD(wk)+' – '+fmtD(dstr(e)));L.push('');
-  L.push('✅ Checklisty: przyjęcia '+(S.cnt('start','D')+S.cnt('start','N'))+'/14 · zdania '+(S.cnt('end','D')+S.cnt('end','N'))+'/14'+(S.lateF?' · ⏰ po czasie: '+S.lateF:'')+(S.ab?' · ⛔ nieukończone: '+S.ab:''));
-  L.push('🔍 Audyt Caffe MOYA: '+(S.aud.length?S.aud.map(r=>String(auditScore(r).pct).replace('.',',')+'% ('+people(r).join(', ')+')').join(', '):S.au&&S.au.night<todayStr()?'❌ niewykonany':'—'));
-  L.push('🎯 Zadania specjalne: '+S.tOk+'/'+S.tasks.length+(S.tasks.length?' ('+Math.round(S.tOk/S.tasks.length*100)+'%)':''));
-  L.push('🔴 Niezgodności: '+S.mm+' · 🚫 przeklikiwanie: '+S.bl+' · ⏳ zdjęcia po czasie: '+S.lt+' · 🖼️ z galerii: '+S.old);
-  if(S.mv.start!=null||S.mv.end!=null||S.mv.audit!=null)L.push('🚶 Ruch średnio: przyjęcie '+(S.mv.start!=null?'~'+S.mv.start+' m':'—')+' · zdanie '+(S.mv.end!=null?'~'+S.mv.end+' m':'—')+(S.mv.audit!=null?' · audyt ~'+S.mv.audit+' m':''));
-  if(S.top.length){L.push('');L.push('❗ *Najczęstsze zastane problemy:*');S.top.forEach(([t,n])=>L.push('• '+t+' – '+n+'×'))}
-  if(cfg.goals.length){L.push('');L.push('🎯 *Sprzedaż w tygodniu:*');{const pc=hist.filter(r=>r.kind==='end'&&r.done>=S.st&&r.done<S.en&&!r.abandoned).map(r=>shiftGoals(r).avg).filter(x=>x!=null);if(pc.length)L.push('📊 Średnie wykonanie celu zmiany: '+Math.round(pc.reduce((a,b)=>a+b,0)/pc.length)+'%')}cfg.goals.forEach(g=>L.push('• '+g.name+': '+(S.sales[g.id]||0)+' szt.'+(g.target?' (tempo na cel: '+Math.round(g.target/daysIn({y:new Date(S.st).getFullYear(),m:new Date(S.st).getMonth()})*7)+'/tydz.)':'')))}
-  if((cfg.waste||[]).length){L.push('');L.push('🗑️ *Straty gastro:*');cfg.waste.forEach(w=>{const n=S.waste[w.id]||0,sl=w.goal?S.sales[w.goal]||0:0;L.push('• '+w.name+': '+n+' szt.'+(w.goal&&sl+n?' ('+Math.round(n/(sl+n)*100)+'% wyłożonych)':''))})}
-  L.push('');L.push('📅 Krótkie terminy: zdjęte '+S.expD.length+(S.expLate?' · zdjęte po terminie: '+S.expLate:''));
-  return L.join('\n');
-}
-function summaryHTML(){
-  const wk=sumWeek||weekKey(todayStr());
-  return '<div class="card"><div class="seg"><button class="segb" data-act="sumw" data-v="-7">‹</button><button class="segb on" style="flex:3">Tydzień '+fmtD(wk).slice(0,5)+'</button><button class="segb" data-act="sumw" data-v="7">›</button></div></div>'+
-    '<div class="card"><pre class="rep">'+esc(sumText(wk))+'</pre></div>'+
-    '<div class="grid2 noprint"><button class="btn" style="margin:0" data-act="sumshare">📤 Udostępnij</button><button class="btn ghost" style="margin:0" data-act="sumcopy">📋 Kopiuj</button></div>'+pdfBtn();
-}
 /* ===== Do sprawdzenia – alerty według priorytetu (tylko kierownik) ===== */
 const isAck=id=>!!(acks[id]||(cfg.ack&&cfg.ack[id]));
 function ackSet(ids){/* osobna kolekcja – nigdy nie nadpisuje ustawień (pracowników) */const now=Date.now(),lim=now-60*864e5;ids.forEach(id=>acks[id]=now);for(const k in acks)if(acks[k]<lim)delete acks[k];LS.set('pz_ack',acks)}
@@ -2066,17 +2031,6 @@ function myHoursHTML(){
     '<div class="card"><h2>📋 W tym</h2>'+row('🌙 Godziny w porze nocnej',o.night+' h')+row('📅 Godziny w niedziele',o.sun+' h')+row('🎄 Godziny w święta',o.hol+' h'+(o.holDays.length?'<br><span class="mut small">'+o.holDays.join(', ')+'</span>':''))+row('🏖️ Urlop',o.u+' '+plural(o.u,'dzień','dni','dni'))+row('Wymiar pełnego etatu w miesiącu',o.wym+' h')+'</div>'+
     '<div class="mut small" style="padding:0 6px">Wyliczone z opublikowanego grafiku (po zamianach). Pora nocna: 8 h na każdej nocce. Niedziela i święto liczone od 6:00 do 6:00 następnego dnia. Ostateczne rozliczenie robi kierownik.</div>';
 }
-function hoursMgrHTML(){
-  const ks=hrMonths(true);if(!ks.length)return '<div class="card mut">Brak grafiku.</div>';
-  const k=hrPick(ks),g=graf[k],names=Object.keys(g.rows);
-  let h='<div class="card noprint">'+hrNav(ks,k)+(g.pub?'':'<div class="small" style="color:var(--bad);margin-top:6px">Grafik nieopublikowany – wersja robocza</div>')+'</div>';
-  h+='<div class="card" style="overflow-x:auto"><h2>⏱️ Godziny z grafiku</h2><div class="mut small">Wymiar pełnego etatu: <b>'+wymiar(k)+' h</b></div><table class="ht"><tr><th>Pracownik</th><th>☀️</th><th>🌙</th><th>Godz.</th><th>Nocne</th><th>Niedz.</th><th>Święta</th><th>Urlop</th></tr>'+
-    names.map(n=>{const o=hoursOf(n,k);return '<tr><td>'+esc(n)+'</td><td>'+o.d+'</td><td>'+o.n+'</td><td><b>'+o.h+'</b></td><td>'+o.night+'</td><td>'+o.sun+'</td><td>'+o.hol+'</td><td>'+o.u+'</td></tr>'}).join('')+'</table>'+
-    '<div class="mut small" style="margin-top:8px">Pora nocna 8 h na nocce · niedziele i święta wg doby 6:00–6:00 · urlop w dniach.'+(names.some(n=>hoursOf(n,k).dstAdj)?' · <b>Nocka ze zmianą czasu</b> liczona faktycznie (marzec 11 h, październik 13 h).':'')+'</div></div>'+
-    '<button class="btn ghost noprint" data-act="hrcopy">📋 Kopiuj do Excela</button>'+pdfBtn();
-  return h;
-}
-function hoursTSV(k){const g=graf[k];return ['Pracownik\tZmiany dzienne\tZmiany nocne\tGodziny\tGodziny nocne\tGodziny w niedziele\tGodziny w święta\tUrlop (dni)'].concat(Object.keys(g.rows).map(n=>{const o=hoursOf(n,k);return [n,o.d,o.n,o.h,o.night,o.sun,o.hol,o.u].join('\t')})).join('\n')}
 /* ===== moje wyróżnienia ===== */
 function myKudos(){return Object.values(kudos).filter(r=>r&&r.pub&&r.items).flatMap(r=>r.items.filter(x=>x.names.includes(me)).map(x=>({r,x}))).sort((a,b)=>b.r.from.localeCompare(a.r.from))}
 function myKudosHTML(){
@@ -2247,38 +2201,30 @@ function resetHTML(){
     '<div class="card"><h2>Zostaje bez zmian</h2><div class="small">Pracownicy, PIN, nazwa stacji, listy kontrolne, cele, zadania, straty, grafik, lista produktów i połączenie z bazą.</div></div>'+
     '<button class="btn big red" data-act="resetgo">🧹 Usuń zaznaczone</button><button class="btn ghost sm" data-act="set">Anuluj</button>';
 }
+/* ekrany połączone w jeden kafelek: zakładki na górze */
+const MGR_TABS=[[['grafmgr','Grafik'],['swapmgr','Zamiany'],['schmgr','Propozycje']],[['salesmgr','Cele'],['wastemgr','Straty'],['stats','Statystyki']],[['empcard','Karta'],['kudos','Wyróżnienia'],['contests','Konkursy']],[['annboard','Ogłoszenia'],['orders','Polecenia']]];
+function mgrTabsHTML(){
+  if(!mgrOpen()||(route.name==='contests'&&conSel)||(route.name==='annboard'&&annSel))return '';
+  const G=MGR_TABS.find(g=>g.some(x=>x[0]===route.name));if(!G)return '';
+  const n={swapmgr:swaps.filter(x=>x.bOk!==false&&!x.mgr).length,kudos:kudPending().length,stats:fastFlagN()};
+  return '<div class="mtabs noprint">'+G.map(([k,l])=>'<button class="'+(k===route.name?'on':'')+'" data-act="'+k+'">'+l+(n[k]?'<i>'+n[k]+'</i>':'')+'</button>').join('')+'</div>';
+}
 function panelHTML(){
   const wk=hist.filter(r=>Date.now()-r.done<7*864e5);
   const sn=soonExps().length,dn=dueExps().length,nsw=swaps.filter(x=>x.bOk!==false&&!x.mgr).length;
-  const v=schTarget(),sd=sched[skey(v)]||{},nsch=cfg.staff.filter(x=>sd[x]).length;
   const hr=new Date().getHours();
   return '<div class="phead"><b>'+(hr>=18||hr<5?'Dobry wieczór':'Dzień dobry')+', Pawle</b><div class="small">Ostatnie 7 dni: '+wk.length+' '+plural(wk.length,'checklista','checklisty','checklist')+'</div><div class="pi small" id="syncst">'+syncLine()+'</div></div>'+
     alertsHTML()+
-    '<div class="sgrp">Na co dzień</div><div class="tg cp">'+
+    '<div class="tg cp" style="margin-top:14px">'+
       tileHTML('hist','📚','c1','Raporty','')+
-      tileHTML('orders','📌','c6','Polecenia na zmianę',(()=>{const n=orders.filter(o=>o&&!o.done&&!o.cancel).length;return n?n+' do zrobienia':''})())+
-      tileHTML('swapmgr','🔄','c2','Zamiany zmian',nsw?{t:nsw+' do decyzji',r:1}:'Brak próśb',nsw)+
       tileHTML('expmgr','🏷️','c3','Krótkie terminy',dn?{t:dn+' do zdjęcia dziś',r:1}:sn?sn+' w ciągu '+(cfg.expWarn==null?10:cfg.expWarn)+' dni':'Brak pilnych',dn)+
       tileHTML('regalmgr','🧹','c3','Regały',(()=>{if(cfg.regalOn===false)return 'Wyłączone';const mk=todayStr().slice(0,7),pend=regalPending(mk).length;return pend?{t:pend+' '+plural(pend,'regał do zrobienia','regały do zrobienia','regałów do zrobienia'),r:1}:'Wszystkie zrobione ✅'})())+
-      tileHTML('annboard','📣','c6','Tablica ogłoszeń',(()=>{const n=annActive().length;return n?n+' na telefonach zespołu':''})())+
+      tileHTML('grafmgr','👥','c1','Grafik',nsw?{t:nsw+' '+plural(nsw,'zamiana','zamiany','zamian')+' do decyzji',r:1}:'Zamiany, propozycje',nsw)+
+      tileHTML('salesmgr','🎯','c2','Wyniki',(()=>{const n=fastFlagN();if(n)return{t:fastFlagTxt(n),r:1};const R=salesReal(todayStr().slice(0,7)),w=R.rows.filter(x=>x.pctTo!=null);return w.length?'Średnio '+Math.round(w.reduce((a,x)=>a+x.pctTo,0)/w.length)+'% celu':'Cele, straty'})())+
+      tileHTML('empcard','👤','c7','Pracownicy',kudPending().length?{t:'Wyróżnienia do zatwierdzenia',r:1}:'Karty, konkursy',kudPending().length||'')+
+      tileHTML('annboard','📣','c6','Dla zespołu',(()=>{const n=orders.filter(o=>o&&!o.done&&!o.cancel).length,k=annActive().length;return n||k?[k?plural(k,'ogłoszenie','ogłoszenia','ogłoszeń')+': '+k:'',n?plural(n,'polecenie','polecenia','poleceń')+': '+n:''].filter(Boolean).join(' · '):'Ogłoszenia, polecenia'})())+
+      tileHTML('set','⚙️','c7','Ustawienia','')+
     '</div>'+
-    '<div class="sgrp">Grafik i zespół</div><div class="tg cp">'+
-      tileHTML('grafmgr','👥','c1','Grafik','')+
-      tileHTML('schmgr','✍️','c4','Propozycje grafiku',esc(monthName(v).split(' ')[0])+' · '+nsch+'/'+cfg.staff.length)+
-      tileHTML('hoursmgr','⏱️','c5','Godziny z grafiku','')+
-      tileHTML('empcard','👤','c7','Karta pracownika','')+
-    '</div>'+
-    '<div class="sgrp">Wyniki</div><div class="tg cp">'+
-      tileHTML('stats','📊','c5','Ranking i statystyki',(()=>{const n=fastFlagN();return n?{t:fastFlagTxt(n),r:1}:''})())+
-      tileHTML('salesmgr','🎯','c2','Realizacja celów',(()=>{const R=salesReal(todayStr().slice(0,7)),w=R.rows.filter(x=>x.pctTo!=null);return w.length?'Średnio '+Math.round(w.reduce((a,x)=>a+x.pctTo,0)/w.length)+'% celu do dziś':''})())+
-      tileHTML('wastemgr','🗑️','c3','Straty gastro',(()=>{const R=wasteReal(todayStr().slice(0,7));return R.total?R.total+' szt. w tym miesiącu':''})())+
-      tileHTML('summary','📈','c4','Podsumowanie tygodnia','')+
-    '</div>'+
-    '<div class="sgrp">Motywacja</div><div class="tg cp">'+
-      tileHTML('contests','🏁','c5','Konkursy',(()=>{const L=conList();const pub=L.filter(c=>c.pub).length;return L.length?(pub?pub+' opublikowany(ch)':L.length+' roboczy(ch)'):''})())+
-      tileHTML('kudos','🏆','c4','Wyróżnienia',kudPending().length?{t:'Do zatwierdzenia',r:1}:'',kudPending().length||'')+
-    '</div>'+
-    '<div class="card slist" style="margin-top:16px"><button class="srow" data-act="set"><span class="si">⚙️</span><span class="st"><b>Ustawienia</b><span>Pracownicy, listy, cele, audyty</span></span><span class="sc">›</span></button></div>'+
     '<button class="btn ghost" data-act="lockmgr">🔒 Zamknij panel</button>';
 }
 
@@ -2432,12 +2378,12 @@ function render(){
   if(route.name==='form'&&!draft)route={name:'home'};
   if(sync.role==='staff'&&route.name==='sch')route={name:'home'};
   if(route.name==='set'&&!cfgEdit)route={name:'home'};
-  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','wastemgr','rushmgr','empcard','contests','annboard','regalmgr','shelfed','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
+  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','grafmgr','reset','wastemgr','rushmgr','empcard','contests','annboard','regalmgr','shelfed','practice','practicedone','kudos','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
   if(sync.role==='priv'&&!['home','graf','swap','sch','myhours','mykudos','mycontests','regalme','guide','intro'].concat(isDep()?['exp','expmgr','swapmgr','taskmgr','dtasks','dhist','ddetail','orders']:[]).includes(route.name))route={name:'home'};
   if(isDep()&&route.name==='exp'&&!expBy&&me)expBy=me;
   if(['myhours','mykudos'].includes(route.name)&&(sync.role!=='priv'||!me))route={name:'home'};
   if(sync.role==='priv'){if(!schBy&&me)schBy=me;if(!grMine&&me)grMine=me}
-  const titles={intro:'Jak to działa',orders:'Polecenia na zmianę',devs:'Aplikacja u pracowników',dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',hoursmgr:'Godziny z grafiku',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',summary:'Podsumowanie tygodnia',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',annboard:'Tablica ogłoszeń',regalmgr:'Regały',shelfed:'Podział półek',regal:'Regały',regalme:'Regały',done:'Zapisano'};
+  const titles={intro:'Jak to działa',orders:'Polecenia na zmianę',devs:'Aplikacja u pracowników',dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',annboard:'Tablica ogłoszeń',regalmgr:'Regały',shelfed:'Podział półek',regal:'Regały',regalme:'Regały',done:'Zapisano'};
   $('#title').textContent=titles[route.name]||'';
   $('#back').style.visibility=route.name==='home'?'hidden':'visible';
   prog.hidden=route.name!=='form';
@@ -2456,7 +2402,6 @@ function render(){
     case 'graf':m.innerHTML=grafHTML();break;
     case 'grafmgr':m.innerHTML=grafMgrHTML();break;
     case 'swapmgr':m.innerHTML=swapMgrHTML();break;
-    case 'summary':m.innerHTML=pdfHead('Podsumowanie tygodnia')+summaryHTML();break;
     case 'wastemgr':m.innerHTML=pdfHead('Straty gastro')+wasteMgrHTML();break;
     case 'rushmgr':m.innerHTML=pdfHead('Przeklikiwanie wg osób')+rushMgrHTML();break;
     case 'empcard':m.innerHTML=pdfHead('Karta pracownika')+empCardHTML();break;
@@ -2473,7 +2418,6 @@ function render(){
     case 'mykudos':m.innerHTML=myKudosHTML();break;
     case 'guide':m.innerHTML=guideHTML();break;
     case 'intro':m.innerHTML=introHTML();break;
-    case 'hoursmgr':m.innerHTML=pdfHead('Godziny z grafiku')+hoursMgrHTML();break;
     case 'dhist':m.innerHTML=dHistHTML();break;
     case 'ddetail':{const r=hist.find(x=>x.id===route.arg);if(!r){route={name:'dhist'};return render()}m.innerHTML=pdfHead(KIND[r.kind]+' – '+fmt(r.done))+dDetailHTML(r);break}
     case 'dtasks':if(!cfgEdit){route={name:'taskmgr'};return render()}m.innerHTML=dTasksHTML();bar.innerHTML='<button class="btn" data-act="dtsave">💾 Zapisz zadania</button>';break;
@@ -2489,6 +2433,7 @@ function render(){
     case 'set':m.innerHTML=setHTML();bar.innerHTML='<button class="btn" data-act="savecfg">💾 Zapisz ustawienia</button>';break;
     case 'detail':{const r=hist.find(x=>x.id===route.arg);if(!r){route={name:'home'};return render()}m.innerHTML=pdfHead(KIND[r.kind]+' – '+fmt(r.done||r.created))+detailHTML(r);prepFiles(r);break}
   }
+  {const tb=mgrTabsHTML();if(tb)m.insertAdjacentHTML('afterbegin',tb)}
   hydrate();
 }
 function updBar(){
@@ -2781,7 +2726,7 @@ document.addEventListener('click',async e=>{
       if(route.name==='shelfed'&&mgrOpen()){shelfEd=null;go('regalmgr');break}
       if(route.name==='ddetail'){go('dhist');break}
       if(route.name==='sch'&&schMgr){schMgr=false;schDraft=null;go('schmgr');break}
-      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','wastemgr','rushmgr','empcard','contests','annboard','regalmgr','reset','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
+      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','grafmgr','wastemgr','rushmgr','empcard','contests','annboard','regalmgr','reset','practice','practicedone','kudos','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
     case 'home': if(route.name==='set'){if(cfgEdit&&JSON.stringify(cfgEdit)!==JSON.stringify(cfgBase)&&confirm('Masz niezapisane zmiany w ustawieniach. Zapisać je?')){saveCfg();break}cfgEdit=null;setSec=null} go('home'); break;
     case 'hist': go(mgrOpen()?'hist':'lock','panel'); break;
     case 'panel': go(mgrOpen()?'panel':'lock','panel'); break;
@@ -2825,7 +2770,6 @@ document.addEventListener('click',async e=>{
     case 'grpub': {const g=graf[skey(grView)];g.pub=!g.pub;saveGraf();toast(g.pub?'Grafik widoczny dla zespołu':'Grafik ukryty');render();break}
     case 'grdel': {const k=skey(grView);if(!confirm('Usunąć grafik na '+monthName(grView)+'?'))return;delete graf[k];saveGraf();render();break}
     case 'swapmgr': go(mgrOpen()||isDep()?'swapmgr':'lock','panel');break;
-    case 'summary': go(mgrOpen()?'summary':'lock','panel');break;
     case 'swtype': swDraft.type=b.dataset.v;render();break;
     case 'swsh': swDraft[b.dataset.f]=b.dataset.v;render();break;
     case 'swsend': {const d=swDraft;
@@ -2844,10 +2788,7 @@ document.addEventListener('click',async e=>{
       const nt=$('[data-swnote="'+x.id+'"]');x.mgr={ok,at:Date.now(),note:nt?nt.value.trim():''};
       if(ok&&ck.graf){applySwapTo(graf,x);const g=graf[x.d1.slice(0,7)];(g.changes=g.changes||[]).push({at:Date.now(),txt:swTxt(x)});if(x.d2&&x.d2.slice(0,7)!==x.d1.slice(0,7)){const g2=graf[x.d2.slice(0,7)];(g2.changes=g2.changes||[]).push({at:Date.now(),txt:swTxt(x)})}saveGraf();x.applied=true}
       saveSwaps();toast(ok?(x.applied?'Zatwierdzono – grafik zaktualizowany':'Zatwierdzono'):'Odrzucono');render();break}
-    case 'sumw': {const base=sumWeek||weekKey(todayStr()),x=new Date(base+'T12:00');x.setDate(x.getDate()+(+b.dataset.v));sumWeek=dstr(x);render();break}
     case 'repprint': case 'pdf': doPdf();break;
-    case 'sumshare': shareText(sumText(sumWeek||weekKey(todayStr())));break;
-    case 'sumcopy': try{await navigator.clipboard.writeText(sumText(sumWeek||weekKey(todayStr())));toast('Skopiowano')}catch(err){toast('Nie udało się skopiować')}break;
     case 'caddwaste': cfgEdit.waste.push({id:uid(),name:'',goal:''});render();break;
     case 'cdelwaste': cfgEdit.waste.splice(+b.dataset.i,1);render();break;
     case 'ordok': {if(!draft.ordAct)draft.ordAct={};const id=b.dataset.id;if(draft.ordAct[id]&&draft.ordAct[id].ok)delete draft.ordAct[id];else draft.ordAct[id]={ok:true};saveDraft();render();break}
@@ -2959,7 +2900,6 @@ document.addEventListener('click',async e=>{
     case 'myhours': hrView=null;go('myhours');break;
     case 'mykudos': go('mykudos');break;
     case 'guide': go('guide');break;
-    case 'hoursmgr': if(!mgrOpen())return;hrView=null;go('hoursmgr');break;
     case 'salesmgr': if(!mgrOpen())return;salesMk=null;go('salesmgr');break;
     case 'devrevoke': {if(!mgrOpen())return;const id=b.dataset.id;if(!confirm('Odciąć dostęp temu telefonowi'+(b.dataset.n?' ('+b.dataset.n+')':'')+'?\n\nAplikacja przestanie u niego działać przy najbliższym połączeniu.'))return;cfg.revoked=[...new Set([...(cfg.revoked||[]),id])];LS.set('pz_cfg',cfg);doSync();render();break}
     case 'devunrevoke': {if(!mgrOpen())return;const id=b.dataset.id;cfg.revoked=(cfg.revoked||[]).filter(x=>x!==id);LS.set('pz_cfg',cfg);doSync();render();break}
@@ -2992,7 +2932,6 @@ document.addEventListener('click',async e=>{
     case 'devs': if(!mgrOpen())return;go('devs');break;
     case 'salesm': {const mk=salesMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);salesMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
     case 'hrv': if(b.dataset.v){hrView=b.dataset.v;render()}break;
-    case 'hrcopy': {const ks=hrMonths(true),k=hrPick(ks);try{await navigator.clipboard.writeText(hoursTSV(k));toast('Skopiowano – wklej w Excelu (Ctrl+V)')}catch(err){prompt('Skopiuj:',hoursTSV(k))}break}
     case 'guidetpl': if(cfgEdit.guide&&cfgEdit.guide.trim()&&!confirm('Zastąpić obecną treść szablonem?'))return;cfgEdit.guide=GUIDE_TPL;render();break;
     case 'kudpub': {if(!mgrOpen())return;const P=kudPeriod(b.dataset.kind,b.dataset.from),items=kudCalc(P),sel=kudSel[P.id]||items.map(()=>true),pick=items.filter((x,i)=>sel[i]);
       if(!pick.length){toast('Zaznacz przynajmniej jedno wyróżnienie');return}
