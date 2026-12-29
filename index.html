@@ -419,7 +419,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='3.7.1',APP_DATE='29.12.2026';
+const APP_VER='3.9',APP_DATE='29.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -501,57 +501,99 @@ function ensureAssign(key){
   const old=dstr(new Date(now-60*864e5));for(const k in tst.assign)if(k<old)delete tst.assign[k];
   saveTst();return tst.assign[key];
 }
-/* ===== Regały – miesięczne porządki (losowana noc na osobę) ===== */
+/* ===== Regały – dwa terminy w miesiącu: do 15. (pełny) i od 16. do końca (sprzątanie + FIFO) ===== */
 const REGAL_PTS=[['clean','🧹 Regał posprzątany'],['dates','📅 Terminy zweryfikowane'],['fifo','📦 Towar ułożony wg FIFO']];
-const REGAL_DEADLINE=15;   // regał trzeba zrobić do tego dnia miesiąca
+const REGAL_DEADLINE=15;   // 1. termin: do tego dnia miesiąca
+const REGAL_R2_FROM='2027-01'; // od kiedy obowiązuje 2. termin
+const p2=n=>String(n).padStart(2,'0');
+function regalRounds(mk){
+  const R=[{r:1,key:'done',pts:REGAL_PTS,from:1,dl:REGAL_DEADLINE}],dm=daysInMk(mk);
+  if(mk>=REGAL_R2_FROM)R.push({r:2,key:'done2',pts:REGAL_PTS.filter(x=>x[0]!=='dates'),from:REGAL_DEADLINE+1,dl:dm});
+  return R.map(x=>Object.assign(x,{open:todayStr()>=mk+'-'+p2(x.from),late:todayStr()>mk+'-'+p2(x.dl),dlT:x.dl+'.'+mk.slice(5,7)}));
+}
+const regalRec=(mk,n,R)=>((regal[mk]||{})[R.key]||{})[n]||{};
+const regalCnt=(mk,n,R)=>{const d=regalRec(mk,n,R);return R.pts.filter(([k])=>d[k]).length};
+const regalOk=(mk,n,R)=>regalCnt(mk,n,R)===R.pts.length;
+/* terminy, które ta osoba ma teraz do zrobienia (otwarte i nieskończone) */
+const regalTodo=(mk,n)=>regalRounds(mk).filter(R=>R.open&&!regalOk(mk,n,R));
 function mkObj(mk){return {y:+mk.slice(0,4),m:+mk.slice(5,7)-1}}
 function mkNextName(mk){const y=+mk.slice(0,4),m=+mk.slice(5,7);return monthName(m===12?{y:y+1,m:0}:{y,m}).split(' ')[0]}
 function regalEligible(){return (cfg.staff||[]).filter(n=>n!==cfg.depName)}
-function regalDone(mk,n){const p=regal[mk],d=p&&p.done&&p.done[n];return !!(d&&d.clean&&d.dates&&d.fifo)}
-function regalPending(mk){return regalEligible().filter(n=>!regalDone(mk,n))}
-function regalLate(mk){return todayStr()>mk+'-'+String(REGAL_DEADLINE).padStart(2,'0')}
+function regalPending(mk){return regalEligible().filter(n=>regalTodo(mk,n).length)}
+function regalLate(mk){return regalEligible().some(n=>regalTodo(mk,n).some(R=>R.late))}
+const regalNow=mk=>regalRounds(mk).filter(R=>R.open).pop();
+/* podział półek: rekord „shelves” w kolekcji regałów (dociera też na prywatne telefony) */
+const shelfOf=n=>String((((regal.shelves||{}).map)||{})[n]||'').trim();
+const shelfHTML=n=>{const t=shelfOf(n);return t?'<div class="small" style="margin-top:3px;white-space:pre-wrap">📍 '+esc(t)+'</div>':''};
+let shelfEd=null,shelfMsg='';
+const shelfNorm=x=>normTxt(x).replace(/[.,]/g,' ').replace(/\s+/g,' ').trim();
+function shelfParse(txt){
+  const by={};regalEligible().forEach(n=>by[shelfNorm(n)]=n);
+  const out={},unk=[];let cur=null;
+  String(txt||'').replace(/\r/g,'').split('\n').forEach(l=>{l=l.trim();if(!l){cur=null;return}
+    const m=l.match(/^(.{2,30}?)\s*(?:[–—:]|\s-\s)\s*(.+)$/),nm=m&&by[shelfNorm(m[1])];
+    if(nm){cur=nm;out[nm]=m[2].trim();return}
+    if(m&&!/[\d+(]/.test(m[1])&&m[1].trim().split(/\s+/).length<=2&&m[1]===m[1].toUpperCase()){unk.push(m[1].trim());cur=null;return}
+    if(cur)out[cur]+=' '+l});
+  return{out,unk};
+}
+function shelfEdHTML(){
+  if(!shelfEd)shelfEd=Object.assign({},(regal.shelves||{}).map);
+  return '<div class="card"><h2>📍 Podział półek</h2><div class="mut small">Kto za co odpowiada. Zespół zobaczy to w Regałach na służbowym i na prywatnych telefonach.</div>'+
+    '<details style="margin-top:10px"'+(Object.values(shelfEd).some(x=>String(x||'').trim())?'':' open')+'><summary style="cursor:pointer;font-weight:600">📋 Wklej cały podział naraz</summary><div class="mut small" style="margin:6px 0">Każda osoba od nowej linii: IMIĘ – półki. Imiona tak jak w Ustawieniach.</div><textarea id="shpaste" rows="6" placeholder="JUSTYNA – lodówka z piwem"></textarea><button class="btn ghost sm" data-act="shelfpaste">Rozdziel na osoby</button></details>'+
+    (shelfMsg?'<div class="small" style="margin-top:8px;font-weight:600">'+shelfMsg+'</div>':'')+'</div>'+
+    '<div class="card">'+regalEligible().map((n,i)=>'<label class="fld"'+(i?'':' style="margin-top:0"')+'>'+esc(n)+'<textarea data-shelf="'+esc(n)+'" rows="2" placeholder="np. gondola nr 1">'+esc(shelfEd[n]||'')+'</textarea></label>').join('')+'</div>';
+}
 let regalOpen=null;/* czyja lista zostaje rozwinięta po odhaczeniu punktu */
 function regalScreenHTML(){
   if(cfg.regalOn===false)return '<div class="card mut">Regały są wyłączone.</div>';
-  const mk=todayStr().slice(0,7),nn=mkNextName(mk),late=regalLate(mk),dl=REGAL_DEADLINE+'.'+mk.slice(5,7);
-  const elig=regalEligible();
-  let h='<div class="card"><h2>🧹 Regały – miesięczne porządki</h2><div class="mut small">Każdy robi swój regał <b>do '+dl+'</b>: sprząta, sprawdza terminy (na '+nn+') i układa towar wg FIFO. Zrób na dowolnej swojej zmianie i odhacz tutaj – znajdź swoje imię poniżej.</div></div>';
+  const mk=todayStr().slice(0,7),nn=mkNextName(mk),RR=regalRounds(mk),elig=regalEligible();
+  let h='<div class="card"><h2>🧹 Regały</h2><div class="mut small">'+(RR[1]?'<b>1. termin do '+RR[0].dlT+'</b>: sprzątanie, terminy (na '+nn+') i FIFO.<br><b>2. termin '+RR[1].from+'–'+RR[1].dlT+'</b>: sprzątanie i FIFO.<br>':'Każdy robi swój regał <b>do '+RR[0].dlT+'</b>: sprząta, sprawdza terminy (na '+nn+') i układa towar wg FIFO.<br>')+'Zrób na dowolnej swojej zmianie i odhacz przy swoim imieniu.</div></div>';
   if(!elig.length)return h+'<div class="card mut">Brak pracowników.</div>';
-  const pend=elig.filter(n=>!regalDone(mk,n)),done=elig.filter(n=>regalDone(mk,n));
-  h+='<div class="card"><h2>'+(late?'🔴 Zaległe (termin minął '+dl+')':'Do zrobienia · termin '+dl)+'</h2>';
-  if(!pend.length)h+='<div class="mut small">✅ Wszystkie regały zrobione w tym miesiącu.</div>';
-  else h+=pend.map(n=>{const d=((regal[mk]||{}).done||{})[n]||{},cnt=['clean','dates','fifo'].filter(k=>d[k]).length;
-    const pts=REGAL_PTS.map(([k,l])=>'<button data-act="regck" data-mk="'+mk+'" data-n="'+esc(n)+'" data-k="'+k+'" style="display:block;width:100%;text-align:left;margin:6px 0 0;padding:11px 12px;border:1px solid '+(d[k]?'#16a34a':'#d8dee9')+';border-radius:12px;background:'+(d[k]?'#dcfce7':'#fff')+';font-size:14px">'+(d[k]?'✅':'⬜')+' '+l+(k==='dates'?' (na '+nn+')':'')+'</button>').join('');
-    return '<details'+(regalOpen===n?' open':'')+' style="margin-top:8px"><summary style="cursor:pointer;font-weight:500;font-size:15px">'+(late?'🔴 ':'')+esc(n)+' · '+cnt+'/3</summary><div>'+pts+'</div></details>';}).join('');
-  h+='</div>';
-  if(done.length)h+='<div class="card"><details><summary style="cursor:pointer;font-weight:500;font-size:16px">✅ Zrobione ('+done.length+'/'+elig.length+')</summary><div style="margin-top:8px">'+done.map(n=>{const d=((regal[mk]||{}).done||{})[n]||{};return '<div class="pi">• <b>'+esc(n)+'</b> <span class="mut small">'+(d.at?fmtD(dstr(new Date(d.at))).slice(0,5):'')+'</span></div>'}).join('')+'</div></details></div>';
+  const open=RR.filter(R=>R.open);
+  open.forEach(R=>{
+    const pend=elig.filter(n=>!regalOk(mk,n,R));if(!pend.length&&R!==open[open.length-1])return;
+    const nm=RR[1]?R.r+'. termin':'Termin';
+    h+='<div class="card"><h2>'+(R.late?'🔴 Zaległe · '+nm+' minął '+R.dlT:'Do zrobienia · '+nm+' do '+R.dlT)+'</h2>'+
+      (pend.length?pend.map(n=>{const d=regalRec(mk,n,R);
+        return '<details'+(regalOpen===R.r+n?' open':'')+' style="margin-top:8px"><summary style="cursor:pointer;font-weight:500;font-size:15px">'+(R.late?'🔴 ':'')+esc(n)+' · '+regalCnt(mk,n,R)+'/'+R.pts.length+shelfHTML(n)+'</summary><div>'+
+          R.pts.map(([k,l])=>'<button data-act="regck" data-mk="'+mk+'" data-r="'+R.r+'" data-n="'+esc(n)+'" data-k="'+k+'" style="display:block;width:100%;text-align:left;margin:6px 0 0;padding:11px 12px;border:1px solid '+(d[k]?'#16a34a':'#d8dee9')+';border-radius:12px;background:'+(d[k]?'#dcfce7':'#fff')+';font-size:14px">'+(d[k]?'✅':'⬜')+' '+l+(k==='dates'?' (na '+nn+')':'')+'</button>').join('')+'</div></details>'}).join('')
+      :'<div class="mut small">✅ Wszystkie regały zrobione.</div>')+'</div>'});
+  open.slice().reverse().forEach(R=>{const done=elig.filter(n=>regalOk(mk,n,R));if(!done.length)return;
+    h+='<div class="card"><details><summary style="cursor:pointer;font-weight:500;font-size:16px">✅ Zrobione'+(RR[1]?' – '+R.r+'. termin':'')+' ('+done.length+'/'+elig.length+')</summary><div style="margin-top:8px">'+done.map(n=>{const d=regalRec(mk,n,R);return '<div class="pi">• <b>'+esc(n)+'</b> <span class="mut small">'+(d.at?fmtD(dstr(new Date(d.at))).slice(0,5):'')+'</span>'+shelfHTML(n)+'</div>'}).join('')+'</div></details></div>'});
   return h;
 }
 function regalPrivHTML(){
   if(cfg.regalOn===false)return '';
-  const mk=todayStr().slice(0,7),nn=mkNextName(mk),late=regalLate(mk),dl=REGAL_DEADLINE+'.'+mk.slice(5,7);
-  const elig=regalEligible();if(!elig.length)return '';let h='';
-  if(elig.includes(me)){const done=regalDone(mk,me);
-    h+='<div class="card" style="border-left:6px solid #16a34a;background:#f0fdf4"><h2>🧹 Twój regał w tym miesiącu</h2>'+
-      (done?'<div class="mut small">✅ Zrobione – dziękujemy!</div>':
-      '<div class="mut small">Posprzątaj, sprawdź terminy (na '+nn+') i ułóż towar wg FIFO.<br>Zrób na dowolnej swojej zmianie <b>do '+dl+'</b>'+(late?' <b style="color:#b91c1c">(termin minął)</b>':'')+' i odhacz na telefonie służbowym.</div>')+'</div>';
+  const mk=todayStr().slice(0,7),nn=mkNextName(mk),RR=regalRounds(mk),elig=regalEligible();if(!elig.length)return '';let h='';
+  if(elig.includes(me)){const todo=regalTodo(mk,me),next=RR.find(R=>!R.open);
+    h+='<div class="card" style="border-left:6px solid #16a34a;background:#f0fdf4"><h2>🧹 Twój regał</h2>'+(shelfOf(me)?'<div style="margin-bottom:8px;font-weight:600">📍 '+esc(shelfOf(me))+'</div>':'')+
+      (todo.length?todo.map(R=>'<div class="small" style="margin-top:6px"><b>'+(RR[1]?R.r+'. termin: ':'')+'do '+R.dlT+'</b>'+(R.late?' <b style="color:#b91c1c">(minął)</b>':'')+' – '+(R.r===1?'posprzątaj, sprawdź terminy (na '+nn+') i ułóż towar wg FIFO':'posprzątaj i ułóż towar wg FIFO')+'.</div>').join('')+'<div class="mut small" style="margin-top:6px">Zrób na dowolnej swojej zmianie i odhacz na telefonie służbowym.</div>'
+      :'<div class="mut small">✅ Zrobione – dziękujemy!</div>')+
+      (next?'<div class="mut small" style="margin-top:6px">Następny termin: '+next.from+'–'+next.dlT+' (sprzątanie i FIFO).</div>':'')+'</div>';
   }
-  const doneN=elig.filter(n=>regalDone(mk,n)).length;
-  h+='<div class="card"><details><summary style="cursor:pointer;font-weight:500;font-size:16px">🧹 Regały zespołu – zrobione '+doneN+'/'+elig.length+'</summary><div style="margin-top:8px">'+elig.map(n=>'<div class="pi">• <b>'+esc(n)+'</b> '+(regalDone(mk,n)?'<span class="mut small">✅ zrobione</span>':'<span class="mut small">— do '+dl+'</span>')+'</div>').join('')+'</div></details></div>';
+  const R=regalNow(mk);
+  h+='<div class="card"><details><summary style="cursor:pointer;font-weight:500;font-size:16px">🧹 Regały zespołu – zrobione '+elig.filter(n=>!regalTodo(mk,n).length).length+'/'+elig.length+'</summary><div style="margin-top:8px">'+elig.map(n=>'<div class="pi">• <b>'+esc(n)+'</b> <span class="mut small">'+(regalTodo(mk,n).length?'— do '+R.dlT:'✅ zrobione')+'</span>'+shelfHTML(n)+'</div>').join('')+'</div></details></div>';
   return h;
 }
 function regalmeScreenHTML(){const c=regalPrivHTML();return c||'<div class="card mut">Regały są wyłączone.</div>'}
-function regalmgrHTML(){
-  const mk=todayStr().slice(0,7),late=regalLate(mk),dl=REGAL_DEADLINE+'.'+mk.slice(5,7);
-  let h='<div class="card"><h2>🧹 Regały – miesięczne porządki</h2><div class="mut small">Każdy pracownik (bez zastępcy) robi swój regał <b>do '+REGAL_DEADLINE+'. dnia miesiąca</b>: sprząta, weryfikuje terminy (na kolejny miesiąc), układa wg FIFO. Robi na dowolnej swojej zmianie i odhacza na telefonie służbowym (kafelek „Regały"). Dotyczy każdego miesiąca automatycznie – nic nie trzeba ustawiać.</div><label class="chk" style="margin-top:8px"><input type="checkbox" data-act="regaltoggle"'+(cfg.regalOn!==false?' checked':'')+'> Funkcja włączona</label></div>';
-  if(cfg.regalOn===false)return h+'<div class="card mut">Funkcja wyłączona.</div>';
-  const elig=regalEligible(),doneN=elig.filter(n=>regalDone(mk,n)).length;
-  const mName=monthName(mkObj(mk)).split(' ')[0],cap=mName.charAt(0).toUpperCase()+mName.slice(1);
-  h+='<div class="card"><h2>'+cap+' – zrobione '+doneN+'/'+elig.length+'</h2><div class="mut small" style="margin-bottom:6px">Termin: do '+dl+(late?' (minął)':'')+'</div>'+
-    elig.map(n=>{const done=regalDone(mk,n),d=((regal[mk]||{}).done||{})[n]||{},cnt=['clean','dates','fifo'].filter(k=>d[k]).length;
-      const st=done?'✅ zrobione'+(d.at?' '+fmtD(dstr(new Date(d.at))).slice(0,5):''):(late?'<b style="color:var(--bad)">zaległe · '+cnt+'/3</b>':'do '+dl+' · '+cnt+'/3');
-      return '<div class="pi">• <b>'+esc(n)+'</b> – '+st+'</div>';}).join('')+
+function regalMonthCard(mk,prev){
+  const elig=regalEligible(),RR=regalRounds(mk).filter(R=>R.open),mName=monthName(mkObj(mk)).split(' ')[0],cap=mName.charAt(0).toUpperCase()+mName.slice(1);
+  const rows=elig.map(n=>'<div class="pi">• <b>'+esc(n)+'</b>'+RR.map(R=>{const c=regalCnt(mk,n,R),t=R.pts.length,d=regalRec(mk,n,R);
+      return '<div class="small">'+(RR.length>1?R.r+'. termin: ':'')+(c===t?'✅ zrobione'+(d.at?' '+fmtD(dstr(new Date(d.at))).slice(0,5)+(dstr(new Date(d.at))>mk+'-'+p2(R.dl)?' (po terminie)':''):''):R.late?'<b style="color:var(--bad)">'+(prev?'niezrobione':'zaległe')+' · '+c+'/'+t+'</b>':'do '+R.dlT+' · '+c+'/'+t)+'</div>'}).join('')+(prev?'':shelfHTML(n))+'</div>').join('');
+  const sum=RR.map(R=>(RR.length>1?R.r+'. termin ':'zrobione ')+elig.filter(n=>regalOk(mk,n,R)).length+'/'+elig.length).join(' · ');
+  if(prev)return '<div class="card"><details><summary style="cursor:pointer;font-weight:600;font-size:16px">🗓️ '+cap+' – '+sum+'</summary><div style="margin-top:8px">'+rows+'</div></details></div>';
+  return '<div class="card"><h2>'+cap+'</h2><div class="mut small" style="margin-bottom:6px">'+sum+'</div>'+rows+
     (cfg.depName&&(cfg.staff||[]).includes(cfg.depName)?'<div class="mut small" style="margin-top:6px">Pominięci: '+esc(cfg.depName)+' (zastępca)</div>':'')+'</div>';
+}
+function regalmgrHTML(){
+  const mk=todayStr().slice(0,7);
+  let h='<div class="card"><h2>🧹 Regały – miesięczne porządki</h2><div class="mut small">Każdy pracownik (bez zastępcy) robi swój regał dwa razy w miesiącu:<br><b>1. termin do 15.</b> – sprzątanie, terminy na kolejny miesiąc, FIFO<br><b>2. termin od 16. do końca miesiąca</b> – sprzątanie i FIFO (od stycznia 2027)<br>Odhacza na służbowym. Każdy miesiąc zaczyna się sam.</div><label class="chk" style="margin-top:8px"><input type="checkbox" data-act="regaltoggle"'+(cfg.regalOn!==false?' checked':'')+'> Funkcja włączona</label></div>';
+  if(cfg.regalOn===false)return h+'<div class="card mut">Funkcja wyłączona.</div>';
+  const nSh=regalEligible().filter(shelfOf).length;
+  h+='<div class="card slist"><button class="srow" data-act="shelfed"><span class="si">📍</span><span class="st"><b>Podział półek</b><span>'+(nSh?'Uzupełniony: '+nSh+' z '+regalEligible().length+' osób':'Jeszcze pusty – dodaj')+'</span></span><span class="sc">›</span></button></div>';
+  h+=regalMonthCard(mk,false);
+  const pm=addDays(mk+'-01',-1).slice(0,7);if(regal[pm])h+=regalMonthCard(pm,true);
   return h;
 }
 let graf=LS.get('pz_graf',{});
@@ -982,7 +1024,7 @@ function privHomeHTML(){
     tileHTML('myhours','⏱️','c5','Moje godziny',(()=>{const k=todayStr().slice(0,7),o=graf[k]&&graf[k].pub?hoursOf(me,k):null;return o?(o.d+o.n)+' zmian · '+o.h+' h':'Z grafiku'})())+
     tileHTML('mykudos','🏅','c6','Moje wyróżnienia',(()=>{const n=myKudos().length;return n?n+' '+plural(n,'wyróżnienie','wyróżnienia','wyróżnień'):'Wszystko przed Tobą'})())+
     (conList().filter(c=>c.pub).length?tileHTML('mycontests','🏁','c1','Konkursy',conList().filter(c=>c.pub).length+' '+plural(conList().filter(c=>c.pub).length,'konkurs','konkursy','konkursów')):'')+
-    (cfg.regalOn!==false?tileHTML('regalme','🧹','c7','Regały',(()=>{const mk=todayStr().slice(0,7);if(!regalEligible().includes(me))return 'Podgląd zespołu';return regalDone(mk,me)?'Twój: zrobione ✅':{t:'Zrób do '+REGAL_DEADLINE+'.',r:regalLate(mk)?1:0}})()):'')+
+    (cfg.regalOn!==false?tileHTML('regalme','🧹','c7','Regały',(()=>{const mk=todayStr().slice(0,7);if(!regalEligible().includes(me))return 'Podgląd zespołu';const td=regalTodo(mk,me);return td.length?{t:'Zrób do '+regalNow(mk).dlT,r:td.some(R=>R.late)?1:0}:'Twój: zrobione ✅'})()):'')+
     (guideSections().length?tileHTML('guide','📖','c3','Ściągawka','Super MOYA, flota, telefony'):'')+
     tileHTML('sch','✍️','c4','Propozycje grafiku',open?(sent?'Na '+mn+' · wysłane ✓':(left<=5?{t:'Na '+mn+' · zostało '+(left+1)+' '+plural(left+1,'dzień','dni','dni'),r:1}:'Na '+mn+' · do '+schDeadline())):'Od 1. dnia miesiąca',open&&!sent&&left<=5?'!':'',)+
   '</div>';
@@ -1033,7 +1075,7 @@ function homeHTML(){
     tileHTML('graf','👥','c1','Grafik',pub?'Kto kiedy pracuje':'Jeszcze nie gotowy')+
     tileHTML('swap','🔄','c2','Zamiany zmian',nb?nb+' czeka na kierownika':'Poproś o zamianę')+
     tileHTML('exp','🏷️','c3','Krótkie terminy',due?{t:due+' do zdjęcia dziś',r:1}:soon?soon+' na liście':'Zgłoś produkt',due)+
-    (cfg.regalOn!==false?tileHTML('regal','🧹','c6','Regały',(()=>{const pend=regalPending(cm).length;return pend?{t:pend+' do zrobienia · do '+REGAL_DEADLINE+'.',r:regalLate(cm)?1:0}:'Wszystkie zrobione ✅'})(),regalPending(cm).length||''):'')+
+    (cfg.regalOn!==false?tileHTML('regal','🧹','c6','Regały',(()=>{const pend=regalPending(cm).length;return pend?{t:pend+' do zrobienia · do '+regalNow(cm).dlT,r:regalLate(cm)?1:0}:'Wszystkie zrobione ✅'})(),regalPending(cm).length||''):'')+
     (sync.role!=='staff'?tileHTML('sch','✍️','c4','Propozycje grafiku',open?(left<=5?{t:'Na '+mn+' · zostało '+(left+1)+' '+plural(left+1,'dzień','dni','dni'),r:1}:'Na '+mn+' · do '+schDeadline()):'Od 1. dnia miesiąca'):'')+
     (guideSections().length?tileHTML('guide','📖','c5','Ściągawka','Super MOYA, flota, telefony'):'')+
   '</div>';
@@ -2366,7 +2408,7 @@ function listsEdHTML(c){
       h+='<div class="ed" style="margin:4px 0 8px"><input class="ico" data-sec="'+si+'" data-f="icon" value="'+esc(s.icon)+'" aria-label="Ikona"><input class="b" data-sec="'+si+'" data-f="t" value="'+esc(s.t)+'" placeholder="Nazwa sekcji"><button class="xb" data-act="cdelsec" data-si="'+si+'" aria-label="Usuń sekcję">🗑</button></div>';
       s.items.forEach((it,ii)=>{
         const id=si+'.'+ii,ed=edItem===editTab+'|'+id;
-        const badges=(it.when==='D'?'<span class="bd">☀️ dzień</span>':it.when==='N'?'<span class="bd">🌙 noc</span>':'')+(it.type==='value'&&rangeTxt(it)?'<span class="bd">'+esc(rangeTxt(it)+' '+(it.unit||''))+'</span>':'')+(it.ref?'<span class="bd">🖼️ wzór</span>':'');
+        const badges=(it.when==='D'?'<span class="bd">☀️ dzień</span>':it.when==='N'?'<span class="bd">🌙 noc</span>':'')+(it.type==='value'&&rangeTxt(it)?'<span class="bd">'+esc(rangeTxt(it)+' '+(it.unit||''))+'</span>':'')+(it.type==='photo'&&it.minPh>1?'<span class="bd">min '+it.minPh+' zdjęcia</span>':'')+(it.ref?'<span class="bd">🖼️ wzór</span>':'');
         if(!ed){h+='<button class="eit" data-act="eit" data-id="'+id+'"><span class="ty">'+TYPE_IC[it.type||'check']+'</span><span class="tx">'+(it.t?esc(it.t):'<i class="mut">(pusty punkt)</i>')+(badges?'<br>'+badges:'')+'</span><span class="sc">✏️</span></button>';return}
         h+='<div class="eitx"><label class="fld">Treść punktu<input data-it="'+id+'" data-f="t" value="'+esc(it.t)+'" placeholder="Treść punktu"></label>'+
           '<div class="grid2" style="margin:0"><label class="fld">Rodzaj<select data-it="'+id+'" data-f="type">'+[['check','✓ Zaznacz'],['photo','📷 Ze zdjęciem'],['value','🔢 Liczba']].map(([v,l])=>'<option value="'+v+'"'+(it.type===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
@@ -2390,12 +2432,12 @@ function render(){
   if(route.name==='form'&&!draft)route={name:'home'};
   if(sync.role==='staff'&&route.name==='sch')route={name:'home'};
   if(route.name==='set'&&!cfgEdit)route={name:'home'};
-  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','wastemgr','rushmgr','empcard','contests','annboard','regalmgr','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
+  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','reset','wastemgr','rushmgr','empcard','contests','annboard','regalmgr','shelfed','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
   if(sync.role==='priv'&&!['home','graf','swap','sch','myhours','mykudos','mycontests','regalme','guide','intro'].concat(isDep()?['exp','expmgr','swapmgr','taskmgr','dtasks','dhist','ddetail','orders']:[]).includes(route.name))route={name:'home'};
   if(isDep()&&route.name==='exp'&&!expBy&&me)expBy=me;
   if(['myhours','mykudos'].includes(route.name)&&(sync.role!=='priv'||!me))route={name:'home'};
   if(sync.role==='priv'){if(!schBy&&me)schBy=me;if(!grMine&&me)grMine=me}
-  const titles={intro:'Jak to działa',orders:'Polecenia na zmianę',devs:'Aplikacja u pracowników',dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',hoursmgr:'Godziny z grafiku',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',summary:'Podsumowanie tygodnia',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',annboard:'Tablica ogłoszeń',regalmgr:'Regały',regal:'Regały',regalme:'Regały',done:'Zapisano'};
+  const titles={intro:'Jak to działa',orders:'Polecenia na zmianę',devs:'Aplikacja u pracowników',dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',hoursmgr:'Godziny z grafiku',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',summary:'Podsumowanie tygodnia',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',annboard:'Tablica ogłoszeń',regalmgr:'Regały',shelfed:'Podział półek',regal:'Regały',regalme:'Regały',done:'Zapisano'};
   $('#title').textContent=titles[route.name]||'';
   $('#back').style.visibility=route.name==='home'?'hidden':'visible';
   prog.hidden=route.name!=='form';
@@ -2422,6 +2464,7 @@ function render(){
     case 'annboard':m.innerHTML=annboardHTML();break;
     case 'regalmgr':m.innerHTML=pdfHead('Regały – miesięczne porządki')+regalmgrHTML();break;
     case 'regal':m.innerHTML=regalScreenHTML();break;
+    case 'shelfed':m.innerHTML=shelfEdHTML();bar.innerHTML='<button class="btn" data-act="shelfsave">💾 Zapisz podział</button>';break;
     case 'regalme':m.innerHTML=regalmeScreenHTML();break;
     case 'mycontests':m.innerHTML=myContestsHTML();break;
     case 'practice':m.innerHTML=practiceHTML();break;
@@ -2715,7 +2758,7 @@ function saveCfg(){
   const lists={};
   for(const kind of ['start','end','audit']){
     lists[kind]=c.lists[kind].map(s=>({id:s.id,icon:String(s.icon||'').trim(),t:String(s.t||'').trim()||'Sekcja',
-      items:s.items.filter(it=>String(it.t||'').trim()).map(it=>{const o={id:it.id,t:String(it.t).trim(),type:it.type,when:it.when||'both'};if(it.w)o.w=it.w;if(it.ref)o.ref=it.ref;if(it.type==='value'){o.unit=String(it.unit||'').trim();o.min=num(it.min);o.max=num(it.max)}return o})
+      items:s.items.filter(it=>String(it.t||'').trim()).map(it=>{const o={id:it.id,t:String(it.t).trim(),type:it.type,when:it.when||'both'};if(it.w)o.w=it.w;if(it.ref)o.ref=it.ref;if(it.type==='photo'&&it.minPh>1)o.minPh=clampInt(it.minPh,1,4,1);if(it.type==='value'){o.unit=String(it.unit||'').trim();o.min=num(it.min);o.max=num(it.max)}return o})
     })).filter(s=>s.items.length);
     if(!lists[kind].length){toast('Lista jest pusta: '+KIND[kind]);return}
   }
@@ -2735,6 +2778,7 @@ document.addEventListener('click',async e=>{
       if(route.name==='dtasks'){cfgEdit=null;go('taskmgr');break}
       if(mgrOpen()&&SET_TOOLS.includes(route.name)&&(route.arg==='set'||route.name==='practice')){openSet(route.name==='taskmgr'?'tasks':null);break}
       if(route.name==='rushmgr'&&mgrOpen()){go('stats');break}
+      if(route.name==='shelfed'&&mgrOpen()){shelfEd=null;go('regalmgr');break}
       if(route.name==='ddetail'){go('dhist');break}
       if(route.name==='sch'&&schMgr){schMgr=false;schDraft=null;go('schmgr');break}
       go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','summary','grafmgr','wastemgr','rushmgr','empcard','contests','annboard','regalmgr','reset','practice','practicedone','kudos','hoursmgr','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
@@ -2931,9 +2975,12 @@ document.addEventListener('click',async e=>{
     case 'anndel': {if(!mgrOpen())return;if(!confirm('Usunąć to ogłoszenie na stałe?'))return;cfg.announcements=annList().filter(x=>x.id!==b.dataset.id);annSel=null;LS.set('pz_cfg',cfg);doSync();render();break}
     case 'regalmgr': if(!mgrOpen())return;go('regalmgr');break;
     case 'regal': regalOpen=null;go('regal');break;
+    case 'shelfed': if(!mgrOpen())return;shelfEd=null;shelfMsg='';go('shelfed');break;
+    case 'shelfpaste': {const R=shelfParse($('#shpaste').value),n=Object.keys(R.out).length;if(!n&&!R.unk.length){toast('Nie rozpoznałem żadnej osoby');return}Object.assign(shelfEd,R.out);shelfMsg=(n?'✅ Rozdzielone: '+n+' '+plural(n,'osoba','osoby','osób')+'. Sprawdź poniżej i kliknij „Zapisz podział”.':'')+(R.unk.length?' ⚠️ Nie ma na liście pracowników: '+esc(R.unk.join(', ')):'');render();break}
+    case 'shelfsave': {if(!mgrOpen()||!shelfEd)return;const map={};cfg.staff.forEach(n=>{const t=String(shelfEd[n]||'').trim();if(t)map[n]=t});regal.shelves={map,at:Date.now()};saveRegal();shelfEd=null;shelfMsg='';doSync();toast('✅ Zapisano podział półek');go('regalmgr');break}
     case 'regalme': go('regalme');break;
     case 'regaltoggle': if(!mgrOpen())return;cfg.regalOn=b.checked;LS.set('pz_cfg',cfg);doSync();toast(cfg.regalOn?'Regały włączone':'Regały wyłączone');render();break;
-    case 'regck': {if(sync.role==='priv')return;const mk=b.dataset.mk,n=b.dataset.n,k=b.dataset.k;if(!regal[mk])regal[mk]={done:{},at:Date.now()};const D=regal[mk].done||(regal[mk].done={});const d=D[n]||(D[n]={});d[k]=!d[k];regalOpen=n;if(d.clean&&d.dates&&d.fifo){d.at=Date.now();d.by=(draft&&draft.filler)||''}Object.keys(regal).sort().slice(0,-3).forEach(x=>delete regal[x]);saveRegal();doSync();render();break}
+    case 'regck': {if(sync.role==='priv')return;const mk=b.dataset.mk,n=b.dataset.n,k=b.dataset.k,R=regalRounds(mk).find(x=>x.r===+b.dataset.r);if(!R||!R.open)return;if(!regal[mk])regal[mk]={done:{},at:Date.now()};const D=regal[mk][R.key]||(regal[mk][R.key]={}),d=D[n]||(D[n]={});d[k]=!d[k];regalOpen=R.r+n;if(R.pts.every(x=>d[x[0]])){d.at=Date.now();d.by=(draft&&draft.filler)||''}else delete d.at;Object.keys(regal).filter(x=>/^\d{4}-\d{2}$/.test(x)).sort().slice(0,-3).forEach(x=>delete regal[x]);saveRegal();doSync();render();break}
     case 'connew': if(!mgrOpen())return;conNew();LS.set('pz_cfg',cfg);render();break;
     case 'conopen': conSel=b.dataset.id;render();window.scrollTo(0,0);break;
     case 'conback': conSel=null;render();break;
@@ -3115,6 +3162,7 @@ document.addEventListener('input',e=>{
   if(ds.schf&&schDraft){schDraft[ds.schf]=t.value;return}
   if(ds.ordnote&&draft&&draft.ordAct&&draft.ordAct[ds.ordnote]){draft.ordAct[ds.ordnote].note=t.value;saveDraftSoon();return}
   if(ds.tasknote&&draft&&draft.taskAct&&draft.taskAct[ds.tasknote]){draft.taskAct[ds.tasknote].note=t.value;saveDraftSoon();return}
+  if(ds.shelf!==undefined&&shelfEd){shelfEd[ds.shelf]=t.value;return}
   if(ds.con!==undefined){const c=conList().find(x=>x.id===conSel);if(c){c[ds.con]=t.value;c.at=Date.now();LS.set('pz_cfg',cfg)}return}
   if(ds.conscore!==undefined){const c=conList().find(x=>x.id===conSel);if(c){const i=ds.conscore.indexOf('|'),nm=ds.conscore.slice(0,i),f=ds.conscore.slice(i+1);c.scores=c.scores||{};c.scores[nm]=c.scores[nm]||{};c.scores[nm][f]=t.value;c.at=Date.now();LS.set('pz_cfg',cfg)}return}
   if(ds.ann!==undefined){const a=annList().find(x=>x.id===annSel);if(a){a[ds.ann]=t.value;a.at=Date.now();LS.set('pz_cfg',cfg)}return}
@@ -3258,7 +3306,7 @@ async function api(body){
 }
 function blobToB64(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(b)})}
 async function b64ToBlob(b64){return await (await fetch('data:image/jpeg;base64,'+b64)).blob()}
-const safeRender=()=>{if(['form','set','sch','swap','exp','grafmgr'].includes(route.name))needRender=true;else render()};
+const safeRender=()=>{if(['form','set','sch','swap','exp','grafmgr','shelfed'].includes(route.name))needRender=true;else render()};
 async function doSync(){
   try{devPing()}catch(e){}
   if(!syncOn()||syncing)return;
