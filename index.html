@@ -434,7 +434,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='4.17',APP_DATE='30.12.2026';
+const APP_VER='4.19',APP_DATE='30.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -1125,8 +1125,15 @@ function privHomeHTML(){
   h+=annHomeHTML();
   const ms=myShifts(me,14);
   h+='<button class="crew" data-act="graf"><span class="t">Twoje najbliższe zmiany</span>'+
-    (ms.length?ms.slice(0,5).map((x,i)=>'<span class="r'+(i?'':' nx')+'"><em>'+(x.ds===todayStr()?'dziś':x.ds===addDays(todayStr(),1)?'jutro':new Date(x.ds+'T12:00').toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'numeric'}))+'</em><b>'+shTxt(x.c)+'</b></span>').join('')
+    (ms.length?ms.slice(0,isDep()?3:5).map((x,i)=>'<span class="r'+(i?'':' nx')+'"><em>'+(x.ds===todayStr()?'dziś':x.ds===addDays(todayStr(),1)?'jutro':new Date(x.ds+'T12:00').toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'numeric'}))+'</em><b>'+shTxt(x.c)+'</b></span>').join('')
       :'<span class="r"><b>Brak zmian w opublikowanym grafiku na 2 tygodnie</b></span>')+'</button>';
+  if(isDep()){const nsw=swaps.filter(x=>x.bOk!==false&&!x.mgr&&x.from!==me&&x.to!==me).length,d=dueExps().length,u=exps.filter(e=>!e.done).length,lat=hist.filter(r=>r.done&&Date.now()-r.done<24*3600e3),pr=lat.filter(r=>dIssues(r).bad.length||dTexts(r).length).length;
+    h+='<div class="sgrp">🧑‍💼 Stacja</div><div class="tg cp hm">'+
+      tileHTML('dhist','📋','c1','Checklisty zmian',pr?{t:pr+' z uwagami (24 h)',r:1}:lat.length?'Ostatnie 24 h: '+lat.length:'Podgląd list')+
+      tileHTML('swapmgr','✅','c2','Zatwierdzanie zamian',nsw?{t:nsw+' do decyzji',r:1}:'Brak nowych',nsw||'')+
+      tileHTML('orders','📌','c6','Polecenia na zmianę',(()=>{const n=orders.filter(o=>o&&!o.done&&!o.cancel).length;return n?n+' do zrobienia':'Dodaj zadanie na dziś'})())+
+      tileHTML('taskmgr','💪','c3','Zadania specjalne',(cfg.tasks||[]).length+' '+plural((cfg.tasks||[]).length,'zadanie','zadania','zadań'))+
+      tileHTML('expmgr','🏷️','c4','Krótkie terminy',d?{t:d+' do zdjęcia dziś',r:1}:u+' na liście · zgłoś nowy',d||'')+'</div>';}
   {const t=todayStr(),dD=crewOf(t,'D',true),nN=crewOf(t,'N',true);
    if(dD||nN)h+='<button class="crew" data-act="graf" style="background:#fff;color:inherit;border:1px solid var(--line,#e5e9f0)"><span class="t" style="color:#6b7280">👥 Dziś na zmianie</span><span class="r"><em style="color:#6b7280">☀️ dzień</em><b>'+esc((dD||[]).join(', ')||'—')+'</b></span><span class="r"><em style="color:#6b7280">🌙 noc</em><b>'+esc((nN||[]).join(', ')||'—')+'</b></span>'+pRow(t).replace(/<em>/g,'<em style="color:#6b7280">')+'</button>';}
   const nb=swaps.filter(x=>x.bOk!==false&&!x.mgr&&(x.from===me||x.to===me)).length;
@@ -1134,7 +1141,7 @@ function privHomeHTML(){
   {const t=todayStr(),lim=Date.now()-7*864e5,mine=swaps.filter(x=>(x.from===me||x.to===me)&&(!x.mgr||(x.mgr.at||0)>lim||(x.d1||'')>=t)).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,3);
    if(mine.length)h+='<div class="card"><h2>🔄 Twoje prośby o zamianę</h2>'+mine.map(x=>'<div class="pi">'+esc(swTxt(x))+'<br><b class="small">'+esc(swStatus(x))+'</b></div>').join('')+'</div>';}
   h+=kudHomeHTML();
-  h+='<div class="tg cp hm">'+
+  h+=(isDep()?'<div class="sgrp">👤 Moje</div>':'')+'<div class="tg cp hm">'+
     tileHTML('graf','👥','c1','Grafik','Cały zespół')+
     tileHTML('swap','🔄','c2','Zamiany zmian',nb?nb+' czeka na kierownika':'Poproś o zamianę')+
 
@@ -1145,14 +1152,6 @@ function privHomeHTML(){
     (guideSections().length?tileHTML('guide','📖','c3','Ściągawka','Super MOYA, flota, telefony'):'')+
     tileHTML('sch','✍️','c4','Propozycje grafiku',open?(sent?'Na '+mn+' · wysłane ✓':(left<=5?{t:'Na '+mn+' · zostało '+(left+1)+' '+plural(left+1,'dzień','dni','dni'),r:1}:'Na '+mn+' · do '+schDeadline())):'Od 1. dnia miesiąca',open&&!sent&&left<=5?'!':'',)+
   '</div>';
-  if(isDep()){const nsw=swaps.filter(x=>x.bOk!==false&&!x.mgr&&x.from!==me&&x.to!==me).length,d=dueExps().length,u=exps.filter(e=>!e.done).length,lat=hist.filter(r=>r.done&&Date.now()-r.done<24*3600e3),pr=lat.filter(r=>dIssues(r).bad.length||dTexts(r).length).length;
-    h+='<div class="sgrp">🧑‍💼 Dla zastępcy</div><div class="tg cp hm">'+
-      tileHTML('dhist','📋','c1','Checklisty zmian',pr?{t:pr+' z uwagami (24 h)',r:1}:lat.length?'Ostatnie 24 h: '+lat.length:'Podgląd list')+
-      tileHTML('swapmgr','✅','c2','Zatwierdzanie zamian',nsw?{t:nsw+' do decyzji',r:1}:'Brak nowych',nsw||'')+
-      tileHTML('orders','📌','c6','Polecenia na zmianę',(()=>{const n=orders.filter(o=>o&&!o.done&&!o.cancel).length;return n?n+' do zrobienia':'Dodaj zadanie na dziś'})())+
-      tileHTML('taskmgr','💪','c3','Zadania specjalne',(cfg.tasks||[]).length+' '+plural((cfg.tasks||[]).length,'zadanie','zadania','zadań'))+
-      tileHTML('expmgr','🏷️','c4','Krótkie terminy · lista',d?{t:d+' do zdjęcia',r:1}:u+' na liście')+
-      tileHTML('exp','➕','c5','Zgłoś krótki termin','Dodaj produkt')+'</div>';}
   h+='<button class="mgrlink" data-act="introopen">👋 Jak korzystać z aplikacji</button>';
   h+='<button class="mgrlink" data-act="privwho">🙋 To nie Ty? Zmień osobę</button>';
   h+='<div class="ver">Wersja '+APP_VER+' · '+APP_DATE+' · '+(isDep()?'telefon zastępcy':'prywatny telefon')+'</div>';
@@ -1544,9 +1543,10 @@ function expMgrHTML(){
   const rep=cfg.staff.map(n=>{const c=exps.filter(e=>e.by===n&&monthKey(e.addedAt)===mk).length;return '<div class="pi">'+(c?'✅':'❌')+' '+esc(n)+(c?' <span class="mut small">· '+c+' '+plural(c,'produkt','produkty','produktów')+'</span>':' <span class="mut small">· brak zgłoszenia</span>')+'</div>'}).join('');
   const up=exps.filter(e=>!e.done).sort((a,b)=>a.date<b.date?-1:1);
   const rm=exps.filter(e=>e.done&&Date.now()-e.done.at<30*864e5).sort((a,b)=>b.done.at-a.done.at);
-  const row=(e,extra)=>'<div class="row"><div class="lbl"><b>'+esc(e.name)+'</b> <span class="mut small">('+esc(e.idx)+')</span><br><span class="mut small">'+e.qty+' szt. · termin '+fmtD(e.date)+' · zgłosił/a '+esc(e.by)+expAddsTxt(e)+(extra||'')+'</span></div><button class="xb" data-act="expdelm" data-id="'+e.id+'" aria-label="Usuń">✕</button></div>';
-  return '<div class="card"><h2>👥 Zgłoszenia – '+new Date().toLocaleString('pl-PL',{month:'long'})+'</h2>'+(rep||'<div class="mut small">Brak pracowników.</div>')+'</div>'+
+  const row=(e,extra)=>'<div class="row"><div class="lbl"><b>'+esc(e.name)+'</b> '+(e.idx?'<span class="mut small">('+esc(e.idx)+')</span>':'')+'<br><span class="mut small">'+e.qty+' szt. · termin '+fmtD(e.date)+' · zgłosił/a '+esc(e.by)+expAddsTxt(e)+(extra||'')+'</span></div><button class="xb" data-act="expdelm" data-id="'+e.id+'" aria-label="Usuń">✕</button></div>';
+  return (isDep()?'<button class="btn noprint" style="margin-bottom:12px" data-act="exp">➕ Zgłoś krótki termin</button>':'')+
     '<div class="card"><h2>⏳ Nadchodzące terminy<span class="cnt">'+up.length+'</span></h2>'+(up.length?up.map(e=>row(e,e.date<t?' · <b style="color:var(--bad)">PO TERMINIE</b>':e.date===t?' · <b>dziś</b>':daysTo(e.date)<=(cfg.expWarn==null?10:cfg.expWarn)?' · 🔔 za '+daysTo(e.date)+' '+plural(daysTo(e.date),'dzień','dni','dni'):'')).join(''):'<div class="mut small">Brak.</div>')+'</div>'+
+    '<div class="card"><h2>👥 Zgłoszenia – '+new Date().toLocaleString('pl-PL',{month:'long'})+'</h2>'+(rep||'<div class="mut small">Brak pracowników.</div>')+'</div>'+
     '<div class="card"><h2>✅ Zdjęte – 30 dni<span class="cnt">'+rm.length+'</span></h2>'+(rm.length?rm.map(e=>row(e,'<br>'+(e.done.how==='zdjete'?'🗑️ zdjęte':'🛒 brak na półce')+' · '+fmt(e.done.at)+' · '+esc(e.done.by||''))).join(''):'<div class="mut small">Brak.</div>')+'</div>'+
     '<div class="card"><h2>📊 Eksport do Excela</h2><div class="mut small">Cała lista: aktywne i zdjęte produkty.</div>'+
     '<div class="grid2 noprint" style="margin:8px 0 0"><button class="btn" style="margin:0" data-act="expshare">📤 Wyślij plik Excel</button><button class="btn ghost" style="margin:0" data-act="expxls">📥 Pobierz plik</button></div>'+
@@ -1689,12 +1689,12 @@ function auditMgrHTML(){
 }
 function taskMgrHTML(){
   const now=Date.now(),tasks=cfg.tasks||[];
-  const rows=tasks.map(t=>{const last=tst.last[t.id],r=last?(now-last)/(t.every*864e5):null,st=tst.pending[t.id]?'⏳ przydzielone':r==null?'— jeszcze nie robione':r>1.5?'<b style="color:var(--bad)">⚠️ zaległe</b>':r>=0.85?'wkrótce':'✅';
-    return '<div class="pi"><b>'+esc(t.t)+'</b><br><span class="mut small">co '+t.every+' dni · '+({any:'dowolna',D:'dzień',N:'noc'}[t.shift])+' · ostatnio: '+(last?fmt(last):'nigdy')+'</span> · '+st+'</div>'}).join('');
+  const rows=tasks.map(t=>{const last=tst.last[t.id],r=last?(now-last)/(t.every*864e5):null,st=tst.pending[t.id]?'⏳ przydzielone':r==null?'':r>1.5?'<b style="color:var(--bad)">⚠️ zaległe</b>':r>=0.85?'wkrótce':'✅';
+    return '<div class="pi"><b>'+esc(t.t)+'</b><br><span class="mut small">co '+t.every+' dni · '+({any:'dowolna',D:'dzień',N:'noc'}[t.shift])+' · '+(last?'ostatnio: '+fmt(last):'jeszcze nie robione')+'</span>'+(st?' · '+st:'')+'</div>'}).join('');
   const P={};hist.filter(r=>r.kind==='end'&&now-r.done<30*864e5).forEach(r=>(r.taskDone||[]).forEach(x=>people(r).forEach(n=>{const o=P[n]||(P[n]={ok:0,no:0});x.ok?o.ok++:o.no++})));
   const pr=Object.entries(P).sort((a,b)=>b[1].no-a[1].no);
   return '<div class="card"><h2>👥 Wykonanie – 30 dni</h2>'+(pr.length?'<div class="scroll"><table class="tbl"><tr><th>Osoba</th><th>✅ Wykonane</th><th>❌ Nie</th></tr>'+pr.map(([n,o])=>'<tr><td>'+esc(n)+'</td><td>'+o.ok+'</td><td>'+(o.no?'<b class="r">'+o.no+'</b>':'–')+'</td></tr>').join('')+'</table></div>':'<div class="mut small">Brak danych.</div>')+'</div>'+
-    '<div class="card"><h2>📋 Zadania</h2><div class="mut small">Edycja w Ustawieniach → Zadania specjalne.</div>'+(rows||'<div class="mut small">Brak zadań.</div>')+'</div>';
+    '<div class="card"><h2>📋 Zadania</h2><div class="mut small">'+(isDep()?'Zmienisz je przyciskiem u góry.':'Edycja w Ustawieniach → Zadania specjalne.')+'</div>'+(rows||'<div class="mut small">Brak zadań.</div>')+'</div>';
 }
 function swapHTML(){
   if(!swDraft)swDraft={type:'swap',from:sync.role==='priv'?me:'',to:'',d1:'',s1:'D',d2:'',s2:'N',note:''};
@@ -1922,23 +1922,65 @@ function empCardHTML(){
 /* ile osób ma w rankingu choć jedną czerwoną ocenę */
 const fastFlagN=()=>whoCalc(last30()).rows.filter(x=>x.v.some(y=>y&&y.lv===3)).length;
 const fastFlagTxt=n=>n+' '+plural(n,'osoba do rozmowy','osoby do rozmowy','osób do rozmowy');
+/* straty liczone osobno dla każdego miesiąca (nocka należy do dnia, w którym się zaczęła).
+   cfg.liq[RRRR-MM] = zapisane sumy: at – kiedy zrobiono likwidację (0 = jeszcze nie, sumy przeniesione przy czyszczeniu raportów),
+   items – sztuki, ids/k – raporty i zmiany już wliczone, late – sztuki, które doszły po likwidacji */
+const liqOf=mk=>(cfg.liq||{})[mk]||null;
+const endMk=r=>(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7);
+const endsOf=mk=>hist.filter(r=>r.kind==='end'&&!r.abandoned&&endMk(r)===mk);
+const mkName=mk=>new Date(+mk.slice(0,4),+mk.slice(5)-1,1).toLocaleDateString('pl-PL',{month:'long'});
+const mkAdd=(mk,n)=>{const d=new Date(+mk.slice(0,4),+mk.slice(5)-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const wSum=o=>Object.values(o).reduce((a,v)=>a+v,0);
 function wasteReal(mk){
-  const ends=hist.filter(r=>r.kind==='end'&&!r.abandoned&&(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7)===mk);
-  const w={};ends.forEach(r=>{for(const id in r.waste||{})w[id]=(w[id]||0)+(+r.waste[id]||0)});
-  const rows=(cfg.waste||[]).map(it=>({name:it.name||'(bez nazwy)',n:w[it.id]||0}));
-  return{rows,total:rows.reduce((a,x)=>a+x.n,0),n:ends.length};
+  const S=liqOf(mk),all=endsOf(mk),seen=new Set(S&&S.ids||[]),fresh=S?all.filter(r=>S.ids?!seen.has(r.id):r.done>(S.at||0)):all,names={...(S&&S.names||{})};
+  all.forEach(r=>(r.wasteItems||[]).forEach(w=>{names[w.id]=w.name}));
+  const add=(o,src)=>{for(const id in src||{}){const v=+src[id]||0;if(v)o[id]=(o[id]||0)+v}return o};
+  const base=add({},S&&S.items),late=add({},S&&S.at?S.late:null);
+  fresh.forEach(r=>add(S&&S.at?late:base,r.waste));
+  const w=add(add({},base),late),ids=(cfg.waste||[]).map(x=>x.id),nm=id=>((cfg.waste||[]).find(x=>x.id===id)||{}).name||names[id]||'(usunięty produkt)';
+  const rows=ids.concat(Object.keys(w).filter(id=>!ids.includes(id))).map(id=>({id,name:nm(id),n:w[id]||0,late:late[id]||0}));
+  const keys=new Set((S&&S.k||[]).map(k=>mk+'-'+k));all.forEach(r=>{if(r.shiftKey)keys.add(r.shiftKey)});
+  /* zakończone zmiany bez raportu – od pierwszej zmiany z raportem w tym miesiącu */
+  let miss=0;const first=[...keys].sort()[0];
+  if(first&&(!S||S.k)){const cur=shiftKeyAt(Date.now()),nd=new Date(+mk.slice(0,4),+mk.slice(5),0).getDate();
+    for(let i=1;i<=nd;i++)for(const c of ['D','N']){const k=mk+'-'+String(i).padStart(2,'0')+c;if(k>=first&&k<cur&&!keys.has(k)&&k!==shiftKeyAt(Date.now()-36e5))miss++}}
+  return{rows,total:wSum(w),late:wSum(late),at:S&&S.at||0,n:(S&&S.n||0)+fresh.length,miss,base,lateO:late,keys:[...keys],names,ids:[...new Set((S&&S.ids||[]).concat(all.map(r=>r.id)))]};
 }
+/* zapisuje sumy miesiąca w ustawieniach – zostają także po usunięciu raportów */
+function liqSave(mk,at){
+  const R=wasteReal(mk),all={};R.rows.forEach(x=>{if(x.n)all[x.id]=x.n});const keep=!!(R.at&&at===R.at),nm={};R.rows.forEach(x=>{if(x.n)nm[x.id]=x.name});
+  if(!cfg.liq)cfg.liq={};
+  cfg.liq[mk]={at,items:keep?R.base:all,late:keep?R.lateO:{},n:R.n,names:nm,ids:R.ids,k:R.keys.map(k=>k.slice(8))};
+  /* starsze miesiące: raportów i tak już nie ma, wystarczą same sumy */
+  const old=mkAdd(todayStr().slice(0,7),-4);for(const k in cfg.liq)if(k<old){delete cfg.liq[k].ids;delete cfg.liq[k].k}
+}
+const wasteMonths=()=>[...new Set(hist.filter(r=>r.kind==='end'&&!r.abandoned).map(endMk).concat(Object.keys(cfg.liq||{})))].filter(mk=>wasteReal(mk).total||liqOf(mk)).sort().reverse();
+const wasteTSV=mk=>wasteReal(mk).rows.filter(x=>x.n).map(x=>x.name+'\t'+x.n).join('\n');
 function wasteMgrHTML(){
-  const mk=wasteMk||todayStr().slice(0,7),R=wasteReal(mk),y=+mk.slice(0,4),m=+mk.slice(5)-1,mn=new Date(y,m,1).toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
-  let h='<div class="card noprint"><div class="seg"><button class="segb" data-act="wastem" data-v="-1">‹</button><button class="segb on" style="flex:3">'+esc(mn.charAt(0).toUpperCase()+mn.slice(1))+'</button><button class="segb" data-act="wastem" data-v="1">›</button></div></div>';
-  if(!(cfg.waste||[]).length)return h+'<div class="card mut">Brak produktów strat. Dodaj je w Ustawienia → 🗑️ Straty gastro.</div>';
-  h+='<div class="card"><div class="mut small">Zsumowane straty ze wszystkich zdań zmiany w miesiącu. Raporty zdania zmiany: '+R.n+'.</div></div>';
-  h+='<div class="card"><h2>🗑️ Straty razem<span class="cnt">'+R.total+' szt.</span></h2>'+
+  const cm=todayStr().slice(0,7),mk=wasteMk||cm,R=wasteReal(mk),nx=mkAdd(mk,1),mn=mkName(mk)+' '+mk.slice(0,4);
+  let h='<div class="card noprint"><div class="seg"><button class="segb" data-act="wastem" data-v="-1" aria-label="Poprzedni miesiąc">‹</button><button class="segb on" style="flex:3">'+esc(mn.charAt(0).toUpperCase()+mn.slice(1))+'</button><button class="segb" data-act="wastem" data-v="1" aria-label="Następny miesiąc">›</button></div></div>';
+  if(!(cfg.waste||[]).length&&!R.total)return h+'<div class="card mut">Brak produktów strat. Dodaj je w Ustawienia → 🗑️ Straty gastro.</div>';
+  h+='<div class="card"><h2>🗑️ Do likwidacji – '+esc(mkName(mk))+'<span class="cnt">'+R.total+' szt.</span></h2>'+
     '<div class="scroll"><table class="tbl"><tr><th>Produkt</th><th>Razem</th><th>Na zmianę</th></tr>'+
     R.rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td><b>'+x.n+'</b></td><td>'+(R.n?f1(x.n/R.n):'–')+'</td></tr>').join('')+
-    '</table></div></div>';
-  h+=wastePplHTML(hist.filter(r=>r.kind==='end'&&!r.abandoned&&(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7)===mk));
+    '</table></div>'+
+    '<div class="mut small" style="margin-top:8px">'+(mk===cm?'Tylko '+esc(mkName(mk))+'. '+(R.at?'':'Od '+new Date(nx+'-01T12:00').toLocaleDateString('pl-PL',{day:'numeric',month:'long'})+' liczymy od zera. '):'')+'Raporty zdania zmiany: '+R.n+'.</div>'+
+    (R.miss?'<div class="small" style="margin-top:8px">⚠️ <b>'+R.miss+' '+plural(R.miss,'zmiana','zmiany','zmian')+' bez raportu</b> – strat z '+(R.miss===1?'tej zmiany':'tych zmian')+' tu nie ma.</div>':'')+
+    (R.at?'<div class="small" style="margin-top:8px">✅ <b>Likwidacja zrobiona</b> – '+fmt(R.at)+'</div>'+
+      (R.late?'<div class="small" style="margin-top:8px">➕ <b>Doszło po likwidacji: '+R.late+' szt.</b> – '+R.rows.filter(x=>x.late).map(x=>esc(x.name)+' '+x.late).join(', ')+'</div>':''):'')+
+    '<div class="noprint" style="margin-top:12px">'+(R.total?'<button class="btn ghost sm" data-act="wastecopy" data-v="'+mk+'">📋 Kopiuj zestawienie</button>':'')+
+      (R.at?(R.late?'<button class="btn sm" data-act="liqdone" data-v="'+mk+'">✅ Zlikwidowane też to, co doszło</button>':'')+'<button class="btn ghost sm" data-act="liqundo" data-v="'+mk+'">Cofnij oznaczenie</button>':
+       mk<=cm&&R.total?'<button class="btn sm" data-act="liqdone" data-v="'+mk+'">✅ Likwidacja zrobiona</button>':'')+'</div></div>';
+  const M=wasteMonths().slice(0,12);
+  if(M.length)h+='<div class="card noprint"><h2>📅 Miesiąc po miesiącu</h2><div class="mut small">Każdy miesiąc osobno, bez sumowania.</div><div style="height:8px"></div>'+M.map(k=>{const x=wasteReal(k);return '<button class="hi" data-act="wastego" data-v="'+k+'"><span class="t"><b>'+esc(mkName(k))+' '+k.slice(0,4)+'</b><br><span class="mut small">'+(x.at?'✅ likwidacja '+fmtD(dstr(new Date(x.at))):k===cm?'w toku':'⏳ bez likwidacji')+(x.at&&x.late?' · doszło '+x.late+' szt.':'')+'</span></span><b>'+x.total+' szt.</b></button>'}).join('')+'</div>';
+  h+=wastePplHTML(endsOf(mk));
   return h+pdfBtn();
+}
+/* przypomnienie: ostatni dzień miesiąca i pierwszy tydzień następnego */
+function liqAlert(){
+  const t=todayStr(),cm=t.slice(0,7),last=addDays(t,1).slice(0,7)!==cm,mk=last?cm:+t.slice(8)<=7?mkAdd(cm,-1):null;if(!mk)return null;
+  const R=wasteReal(mk);if(!R.total||(R.at&&!R.late))return null;
+  return{p:3,ic:'🗑️',title:R.at?'Straty '+mkName(mk)+' – doszło po likwidacji':'Likwidacja strat – '+mkName(mk),lines:R.at?[R.late+' szt.']:[R.total+' szt.'+(last?' · ostatnia nocka dojdzie jutro rano':'')],act:'wastego',id:mk,at:Date.now()};
 }
 
 /* ===== Konkursy / rankingi indywidualne ===== */
@@ -2295,6 +2337,7 @@ function alertsList(){
     if(miss.length&&!(graf[skey(nmProp)]&&graf[skey(nmProp)].pub))A.push({p:3,ic:'🗓️',title:'Propozycje grafiku na '+monthName(nmProp).split(' ')[0]+': '+(cfg.staff.length-miss.length)+'/'+cfg.staff.length,lines:['Brakuje: '+miss.join(', ')+' (termin '+schDeadline()+')'],act:'schmgr',at:now})}
   if(day>=20&&!(graf[skey(nmPub)]&&graf[skey(nmPub)].pub))A.push({p:3,ic:'👥',title:'Grafik na '+monthName(nmPub).split(' ')[0]+' nieopublikowany',lines:['Pracownicy widzą „jeszcze nie jest gotowy”'],act:'grafmgr',at:now});
   kudPending().forEach(P=>A.push({p:3,ic:'🏆',title:'Wyróżnienia '+(P.kind==='w'?'tygodnia':'miesiąca')+' czekają na zatwierdzenie',lines:kudCalc(P).map(x=>x.ic+' '+x.names.join(', ')).slice(0,3),act:'kudos',at:now}));
+  {const L=liqAlert();if(L)A.push(L)}
   const sn=soonExps().length,dn=dueExps().filter(e=>e.date===todayStr()).length;
   if(sn||dn)A.push({p:3,ic:'🔔',title:'Krótkie terminy',lines:[(dn?dn+' do zdjęcia dziś · ':'')+sn+' w ciągu '+(cfg.expWarn==null?10:cfg.expWarn)+' dni'],act:'expmgr',at:now});
   return A.sort((a,b)=>a.p-b.p||b.at-a.at);
@@ -2309,20 +2352,21 @@ function alertsHTML(){
   if(A.some(a=>a.ack))h+='<button class="btn ghost sm" data-act="ackall">✓ Oznacz wszystko jako przejrzane</button>';
   return h+'</div>';
 }
-let resetSel={hist:true,audits:true,tasks:true,exps:false,swaps:false,sched:false};
+let resetSel={hist:true,waste:false,audits:true,tasks:true,exps:false,swaps:false,sched:false};
 function resetHTML(){
   const opt=(k,l,n)=>'<label class="chk"><input type="checkbox" data-reset="'+k+'"'+(resetSel[k]?' checked':'')+'> <span><b>'+l+'</b><br><span class="mut small">'+n+'</span></span></label>';
   const ns=Object.values(sched).reduce((a,o)=>a+Object.keys(o||{}).length,0);
   return '<div class="card warn"><h2>🧹 Wyczyść dane testowe</h2><div class="small">Zaznacz, co usunąć. Zmiana obejmie <b>wszystkie urządzenia</b> (telefon służbowy, laptop, iPhone) i <b>nie da się jej cofnąć</b>.</div></div>'+
     '<div class="card"><h2>Do usunięcia</h2>'+
       opt('hist','Raporty z checklist i audytów','Teraz: '+hist.length+'. Razem z „Do sprawdzenia”, rankingiem i podsumowaniami.')+
+      opt('waste','Straty gastro – sumy miesięcy',(()=>{const M=wasteMonths().slice(0,3);return M.length?'Teraz: '+M.map(k=>mkName(k)+' '+wasteReal(k).total+' szt').join(', ')+'. Niezaznaczone = zostają do likwidacji, także po usunięciu raportów.':'Brak strat.'})())+
       opt('audits','Losowania audytu Caffe MOYA','Nowa noc audytu wylosuje się od nowa.')+
       opt('tasks','Zadania specjalne – historia wykonania','Zadania zostają, liczniki „kiedy ostatnio” startują od zera.')+
       opt('exps','Krótkie terminy','Teraz: '+exps.length+'. Odznacz, jeśli to prawdziwe zgłoszenia.')+
       opt('swaps','Zamiany zmian','Teraz: '+swaps.length+'.')+
       opt('sched','Propozycje grafiku','Teraz: '+ns+'. Odznacz, jeśli pracownicy już wpisali prawdziwe propozycje na styczeń.')+
     '</div>'+
-    '<div class="card"><h2>Zostaje bez zmian</h2><div class="small">Pracownicy, PIN, nazwa stacji, listy kontrolne, cele, zadania, straty, grafik, lista produktów i połączenie z bazą.</div></div>'+
+    '<div class="card"><h2>Zostaje bez zmian</h2><div class="small">Pracownicy, PIN, nazwa stacji, listy kontrolne, cele, zadania, lista produktów strat, grafik, lista towarów i połączenie z bazą.</div></div>'+
     '<button class="btn big red" data-act="resetgo">🧹 Usuń zaznaczone</button><button class="btn ghost sm" data-act="set">Anuluj</button>';
 }
 /* ekrany połączone w jeden kafelek: zakładki na górze */
@@ -2507,7 +2551,7 @@ function render(){
   if(isDep()&&route.name==='exp'&&!expBy&&me)expBy=me;
   if(['myhours','mykudos'].includes(route.name)&&(sync.role!=='priv'||!me))route={name:'home'};
   if(sync.role==='priv'){if(!schBy&&me)schBy=me;if(!grMine&&me)grMine=me}
-  const titles={intro:'Jak to działa',orders:'Polecenia na zmianę',devs:'Aplikacja u pracowników',dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',annboard:'Tablica ogłoszeń',regalmgr:'Regały',shelfed:'Podział półek',regal:'Regały',regalme:'Regały',done:'Zapisano'};
+  const titles={intro:'Jak to działa',orders:'Polecenia na zmianę',devs:'Aplikacja u pracowników',dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',wastemgr:'Straty',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',annboard:'Tablica ogłoszeń',regalmgr:'Regały',shelfed:'Podział półek',regal:'Regały',regalme:'Regały',done:'Zapisano'};
   $('#title').textContent=titles[route.name]||'';
   $('#back').style.visibility=route.name==='home'?'hidden':'visible';
   prog.hidden=route.name!=='form';
@@ -2521,7 +2565,7 @@ function render(){
     case 'reset':m.innerHTML=resetHTML();break;
     case 'exp':m.innerHTML=expHTML();break;
     case 'auditmgr':m.innerHTML=auditMgrHTML();break;
-    case 'taskmgr':m.innerHTML=(isDep()?'<button class="btn" data-act="dtasks">✏️ Edytuj zadania</button>':'')+taskMgrHTML();break;
+    case 'taskmgr':m.innerHTML=(isDep()?'<button class="btn" style="margin-bottom:12px" data-act="dtasks">✏️ Edytuj zadania</button>':'')+taskMgrHTML();break;
     case 'swap':m.innerHTML=swapHTML();break;
     case 'graf':m.innerHTML=grafHTML();break;
     case 'grafmgr':m.innerHTML=grafMgrHTML();break;
@@ -2840,7 +2884,7 @@ function saveCfg(){
     })).filter(s=>s.items.length);
     if(!lists[kind].length){toast('Lista jest pusta: '+KIND[kind]);return}
   }
-  cfg={depName:c.staff.includes(c.depName)?c.depName:'',goalSplit:clampInt(c.goalSplit==null?70:c.goalSplit,0,100,70),guide:String(c.guide||'').replace(/\r/g,'').trim(),schRules:c.schRules==null?SCH_RULES_DEF:String(c.schRules).replace(/\r/g,'').trim(),fun:c.fun!==false,drawFill:c.drawFill!==false,minCrew:clampInt(c.minCrew,1,30,MIN_CREW_DEF),uOverlap:clampInt(c.uOverlap,0,31,0),waste:(c.waste||[]).filter(w=>String(w.name||'').trim()).map(w=>({id:w.id,name:String(w.name).trim(),goal:w.goal||'',cnt:wCnt(w)})),tasks:saveTasks(c),taskLimit:{D:clampInt((c.taskLimit||{}).D,0,5,1),N:clampInt((c.taskLimit||{}).N,0,5,2)},auditOn:cfg.auditOn!==false,ver:4,listsVer:4,auditVer:AUDIT_VER,bench:c.bench||{},station:String(c.station||'').trim(),mgrHi:String(c.mgrHi||'').trim(),sh0:clampInt(c.sh0,6,8,7),managerPin:pin,staff,randomPhotos:clampInt(c.randomPhotos,0,10,2),photoLimit:clampInt(c.photoLimit,15,900,60),tapGap:clampInt(c.tapGap,0,10,2),expWarn:clampInt(c.expWarn==null?10:c.expWarn,1,60,10),salesPhoto:!!c.salesPhoto,revoked:Array.isArray(c.revoked)?c.revoked.map(String):[],contests:Array.isArray(c.contests)?c.contests:[],announcements:Array.isArray(c.announcements)?c.announcements:[],regalOn:cfg.regalOn!==false,goals,lists};
+  cfg={depName:c.staff.includes(c.depName)?c.depName:'',goalSplit:clampInt(c.goalSplit==null?70:c.goalSplit,0,100,70),guide:String(c.guide||'').replace(/\r/g,'').trim(),schRules:c.schRules==null?SCH_RULES_DEF:String(c.schRules).replace(/\r/g,'').trim(),fun:c.fun!==false,drawFill:c.drawFill!==false,minCrew:clampInt(c.minCrew,1,30,MIN_CREW_DEF),uOverlap:clampInt(c.uOverlap,0,31,0),waste:(c.waste||[]).filter(w=>String(w.name||'').trim()).map(w=>({id:w.id,name:String(w.name).trim(),goal:w.goal||'',cnt:wCnt(w)})),tasks:saveTasks(c),taskLimit:{D:clampInt((c.taskLimit||{}).D,0,5,1),N:clampInt((c.taskLimit||{}).N,0,5,2)},auditOn:cfg.auditOn!==false,ver:4,listsVer:4,auditVer:AUDIT_VER,bench:c.bench||{},liq:cfg.liq||{},station:String(c.station||'').trim(),mgrHi:String(c.mgrHi||'').trim(),sh0:clampInt(c.sh0,6,8,7),managerPin:pin,staff,randomPhotos:clampInt(c.randomPhotos,0,10,2),photoLimit:clampInt(c.photoLimit,15,900,60),tapGap:clampInt(c.tapGap,0,10,2),expWarn:clampInt(c.expWarn==null?10:c.expWarn,1,60,10),salesPhoto:!!c.salesPhoto,revoked:Array.isArray(c.revoked)?c.revoked.map(String):[],contests:Array.isArray(c.contests)?c.contests:[],announcements:Array.isArray(c.announcements)?c.announcements:[],regalOn:cfg.regalOn!==false,goals,lists};
   LS.set('pz_cfg',cfg);cfgEdit=null;cfgBase=null;mgrUntil=Date.now()+5*60000;
   toast('✅ Zapisano'+(draft?' – zmiany list obowiązują od następnej checklisty':''));
   if(mgrOpen()){cfgEdit=editCfg();cfgBase=editCfg();setSec=null;edItem=null;route={name:'set'};render();window.scrollTo(0,0)}else go('home');
@@ -2854,6 +2898,7 @@ document.addEventListener('click',async e=>{
     case 'back': if(route.name==='set'&&setSec){setSec=null;edItem=null;render();window.scrollTo(0,0);break}
       if(route.name==='set'){if(cfgEdit&&JSON.stringify(cfgEdit)!==JSON.stringify(cfgBase)&&confirm('Masz niezapisane zmiany w ustawieniach. Zapisać je?')){saveCfg();break}cfgEdit=null}
       if(route.name==='dtasks'){cfgEdit=null;go('taskmgr');break}
+      if(route.name==='exp'&&isDep()){go('expmgr');break}
       if(mgrOpen()&&SET_TOOLS.includes(route.name)&&(route.arg==='set'||route.name==='practice')){openSet(route.name==='taskmgr'?'tasks':null);break}
       if(route.name==='empcard'&&route.from==='stats'&&mgrOpen()){go('stats');break}
       if(route.name==='shelfed'&&mgrOpen()){shelfEd=null;go('regalmgr');break}
@@ -3066,6 +3111,10 @@ document.addEventListener('click',async e=>{
     case 'conpub': {if(!mgrOpen())return;const c=conList().find(x=>x.id===b.dataset.id);if(c){c.pub=!c.pub;c.at=Date.now();LS.set('pz_cfg',cfg);doSync();render()}break}
     case 'condel': {if(!mgrOpen())return;if(!confirm('Usunąć ten konkurs na stałe?'))return;cfg.contests=conList().filter(x=>x.id!==b.dataset.id);conSel=null;LS.set('pz_cfg',cfg);doSync();render();break}
     case 'empm': {const mk=empMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);empMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
+    case 'wastego': if(!mgrOpen())return;wasteMk=b.dataset.v||b.dataset.id;go('wastemgr');window.scrollTo(0,0);break;
+    case 'wastecopy': {const mk=b.dataset.v;try{await navigator.clipboard.writeText('Straty – '+mkName(mk)+' '+mk.slice(0,4)+'\n'+wasteTSV(mk)+'\nRazem\t'+wasteReal(mk).total);toast('Skopiowano zestawienie')}catch(err){toast('Nie udało się skopiować')}break}
+    case 'liqdone': {if(!mgrOpen())return;const mk=b.dataset.v,R=wasteReal(mk);if(!confirm('Oznaczyć likwidację za '+mkName(mk)+' jako zrobioną?\n\nRazem: '+R.total+' szt.'))return;liqSave(mk,Date.now());LS.set('pz_cfg',cfg);syncSoon();toast('✅ Zapisano');render();break}
+    case 'liqundo': {if(!mgrOpen())return;const mk=b.dataset.v;liqSave(mk,0);LS.set('pz_cfg',cfg);syncSoon();toast('Cofnięto');render();break}
     case 'wastem': {const mk=wasteMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);wasteMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
     case 'devs': if(!mgrOpen())return;go('devs');break;
     case 'salesm': {const mk=salesMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);salesMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
@@ -3100,8 +3149,10 @@ document.addEventListener('click',async e=>{
     case 'resetopen': if(!mgrOpen())return;cfgEdit=null;go('reset');break;
     case 'resetgo': {
       if(!mgrOpen())return;const S=resetSel;if(!Object.values(S).some(Boolean)){toast('Nic nie zaznaczono');return}
+      if(S.waste&&!S.hist){toast('Straty usuniesz tylko razem z raportami');return}
       if(!confirm('Usunąć zaznaczone dane na WSZYSTKICH urządzeniach?\n\nTego nie da się cofnąć.'))return;
-      if(S.hist){hist=[];LS.set('pz_hist',hist);acks={};LS.set('pz_ack',acks);if(draft){draft=null;localStorage.removeItem('pz_draft')}}
+      if(S.hist){if(S.waste)cfg.liq={};else wasteMonths().forEach(k=>{const x=liqOf(k);liqSave(k,x&&x.at||0)});LS.set('pz_cfg',cfg);
+        hist=[];LS.set('pz_hist',hist);acks={};LS.set('pz_ack',acks);if(draft){draft=null;localStorage.removeItem('pz_draft')}}
       if(S.audits){audits={};LS.set('pz_audit',audits)}
       if(S.tasks){tst={last:{},assign:{},pending:{}};saveTst()}
       if(S.exps){exps=[];saveExps()}
