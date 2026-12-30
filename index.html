@@ -208,7 +208,9 @@ textarea,input,select{border-radius:12px;font-size:17px}
 .crew .r em{font-style:normal;opacity:.7;font-size:15px;min-width:52px}
 .crew .r b{font-weight:700}
 .crew .r em{flex:none;width:92px}
-.crew .r.nx{font-size:22px;margin:8px 0 10px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.18)}.crew .r.nx em{opacity:1;font-weight:700;font-size:17px;color:#ffc94d}
+.crew .r.nx{font-size:22px;margin:8px 0 10px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.18)}.crew .r.nx:last-child{border-bottom:0;padding-bottom:0;margin-bottom:0}.crew .r.nx em{opacity:1;font-weight:700;font-size:17px;color:#ffc94d}
+.who{width:100%;border-collapse:collapse;table-layout:fixed}.who th{font-size:11.5px;line-height:1.25;color:var(--mut);font-weight:600;padding:4px 1px 8px;vertical-align:top}.who th:first-child{width:29%}.who td{padding:3px 2px;text-align:center}.who td:first-child{text-align:left}
+.who span,.who .cell{display:block;width:100%;border:0;font-family:inherit;border-radius:9px;padding:9px 0;font-size:14.5px;line-height:1.35;font-weight:700}.who small{display:block;font-size:11.5px;font-weight:600;line-height:1.2;opacity:.85}.who td{height:1px}.who .cell,.who td>span{height:100%;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 0}.who .cell:active{filter:brightness(.93)}.who button:not(.cell){border:0;background:none;padding:9px 0;font:inherit;font-size:14px;font-weight:700;color:var(--navy);text-align:left;width:100%}
 .ann{background:#f1edff;border:1px solid #ddd3ff;border-radius:16px;margin-bottom:10px;overflow:hidden}
 .ann button{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 14px;background:none;border:0;font:inherit;color:inherit;text-align:left}
 .ann .e{font-size:20px}.ann .x{flex:1;min-width:0;line-height:1.25}.ann .x b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:15.5px;line-height:1.2;overflow:hidden}.ann.on .x b{-webkit-line-clamp:unset}
@@ -433,7 +435,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='4.2',APP_DATE='29.12.2026';
+const APP_VER='4.12',APP_DATE='29.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -486,7 +488,12 @@ const schDeadline=()=>{const d=new Date(),dl=d.getDate()<=20?new Date(d.getFullY
 let audits=LS.get('pz_audit',{});
 const saveAudits=()=>LS.set('pz_audit',audits);
 const weekKey=ds=>{const x=new Date(ds+'T12:00');x.setDate(x.getDate()-(x.getDay()+6)%7);return dstr(x)};
-function nightDate(){const d=new Date(),h=d.getHours();if(h>=19)return dstr(d);if(h<7){const y=new Date(d);y.setDate(y.getDate()-1);return dstr(y)}return null}
+/* godziny stacji: dniówka zaczyna się o SH0() (6, 7 lub 8), każda zmiana trwa 12 h */
+const SH0=()=>{const v=+cfg.sh0;return v>=6&&v<=8?v:7};
+const dayH=()=>SH0()+'–'+(SH0()+12),nightH=()=>(SH0()+12)+'–'+SH0();
+const winS=k=>{const h=SH0()+(k==='end'?-1:0);return[h+'–'+(h+1),(h+12)+'–'+(h+13)]};/* okna checklist: rano i wieczorem */
+const winTxt=k=>winS(k).map(x=>x.replace('–',':00–')+':00').join(' i ');
+function nightDate(){const d=new Date(),h=d.getHours();if(h>=SH0()+12)return dstr(d);if(h<SH0()){const y=new Date(d);y.setDate(y.getDate()-1);return dstr(y)}return null}
 function auditNightFor(wk){
   if(!audits[wk]&&(sync.role==='manager'||sync.role==='priv'))return null;
   if(!audits[wk]){
@@ -501,7 +508,7 @@ function auditDue(){if(cfg.auditOn===false)return false;const nd=nightDate();if(
 function auditScore(r){let ok=0,all=0,bad=0;eachItem(r,(s,it,k,v)=>{const w=it.w||1;if(v&&v.s==='ok'){ok+=w;all+=w}else if(v&&v.s==='bad'){all+=w;bad++}});return{pct:all?Math.round(ok/all*1000)/10:0,ok,all,bad}}
 let tst=LS.get('pz_tstate',{last:{},assign:{},pending:{}});
 const saveTst=()=>LS.set('pz_tstate',tst);
-function shiftKeyAt(t){const d=new Date(t),h=d.getHours();if(h>=7&&h<19)return dstr(d)+'D';if(h>=19)return dstr(d)+'N';const y=new Date(d);y.setDate(y.getDate()-1);return dstr(y)+'N'}
+function shiftKeyAt(t){const d=new Date(t),h=d.getHours();if(h>=SH0()&&h<SH0()+12)return dstr(d)+'D';if(h>=SH0()+12)return dstr(d)+'N';const y=new Date(d);y.setDate(y.getDate()-1);return dstr(y)+'N'}
 const taskById=id=>(cfg.tasks||[]).find(t=>t.id===id);
 function ensureAssign(key){
   if(tst.assign[key])return tst.assign[key];
@@ -614,20 +621,30 @@ let graf=LS.get('pz_graf',{});
 const saveGraf=()=>LS.set('pz_graf',graf);
 let regal=LS.get('pz_regal',{});
 const saveRegal=()=>LS.set('pz_regal',regal);
-let grBrush='D',grView=null,grMine='';
-const GRC={D:{l:'D',bg:'#fff4d6',fg:'#b45309'},N:{l:'N',bg:'#e0e7ff',fg:'#1e3a8a'},U:{l:'U',bg:'#efe7ff',fg:'#7c3aed'}};
+let grBrush='D',grView=null,grMine='',grPH=[12,24];
+const hOpt=(a,b,v)=>{let h='';for(let i=a;i<=b;i++)h+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+i+':00</option>';return h};
+const GRC={D:{l:'D',bg:'#fff4d6',fg:'#b45309'},N:{l:'N',bg:'#e0e7ff',fg:'#1e3a8a'},U:{l:'U',bg:'#efe7ff',fg:'#7c3aed'},P:{l:'P',bg:'#d9f3ec',fg:'#0f766e'}};
+/* P = dodatkowa osoba: „P” to 12–24, „P8-16” to 8–16 itd. Jest w grafiku, godzinach i zamianach, ale nie wypełnia checklist i nie ma ocen */
+const isP=c=>!!c&&String(c)[0]==='P',pH=c=>{const m=/^P(\d+)-(\d+)$/.exec(c);return m?[+m[1],+m[2]<=+m[1]?+m[2]+24:+m[2]]:[12,24]},pTxt=c=>{const m=/^P(\d+)-(\d+)$/.exec(c);return m?m[1]+'–'+m[2]:'12–24'},pLen=c=>pH(c)[1]-pH(c)[0];
+const pCode=(a,b)=>+a===12&&+b===24?'P':'P'+(+a)+'-'+(+b);
+const cLen=c=>c==='D'||c==='N'?12:isP(c)?pLen(c):0;
+const isSh=c=>c==='D'||c==='N'||isP(c),shIco=c=>c==='D'?'☀️':isP(c)?'🕛':'🌙',shTxt=c=>c==='D'?'☀️ dzień '+dayH():c==='N'?'🌙 noc '+nightH():isP(c)?'🕛 '+pTxt(c):'🏖️ urlop';
+const shSpan=c=>c==='D'?[SH0(),SH0()+12]:c==='N'?[SH0()+12,SH0()+24]:isP(c)?pH(c):null,shWord=c=>c==='D'?'dzień':c==='N'?'noc':pTxt(c);
 const addDays=(ds,n)=>{const x=new Date(ds+'T12:00');x.setDate(x.getDate()+n);return dstr(x)};
 const grCode=(ds,name,G)=>{const g=(G||graf)[ds.slice(0,7)];return g&&g.rows[name]?g.rows[name][+ds.slice(8)]||'':''};
 const crewOf=(ds,sh,pubOnly)=>{const g=graf[ds.slice(0,7)];if(!g||(pubOnly&&!g.pub))return null;return Object.keys(g.rows).filter(n=>g.rows[n][+ds.slice(8)]===sh)};
+const pRow=ds=>{const g=graf[ds.slice(0,7)];if(!g||!g.pub)return '';const by={};Object.keys(g.rows).forEach(n=>{const c=g.rows[n][+ds.slice(8)];if(isP(c))(by[c]=by[c]||[]).push(n)});
+  return Object.keys(by).sort((a,b)=>pH(a)[0]-pH(b)[0]).map(c=>'<span class="r"><em>🕛 '+pTxt(c)+'</em><b>'+esc(by[c].join(', '))+'</b></span>').join('')};
+/* godziny dodatkowej osoby użyte w grafiku od tego miesiąca */
+const pCodes=()=>{const m=todayStr().slice(0,7),S=new Set();Object.keys(graf).forEach(k=>{if(k>=m&&graf[k])Object.values(graf[k].rows||{}).forEach(x=>Object.values(x).forEach(c=>{if(isP(c))S.add(c)}))});return[...S].sort((a,b)=>pH(a)[0]-pH(b)[0])};
 const keyDate=k=>k.slice(0,10),keySh=k=>k.slice(-1);
 const nextShiftKey=k=>keySh(k)==='D'?keyDate(k)+'N':addDays(keyDate(k),1)+'D';
 const prevShiftKey=k=>keySh(k)==='D'?addDays(keyDate(k),-1)+'N':keyDate(k)+'D';
 function restIssues(name,days,G){
   const out=[];
-  days.forEach(ds=>{const c=grCode(ds,name,G);
-    if(c==='D'&&grCode(addDays(ds,-1),name,G)==='N')out.push(name+': noc '+fmtD(addDays(ds,-1)).slice(0,5)+' → dzień '+fmtD(ds).slice(0,5)+' (0 h odpoczynku)');
-    if(c==='N'&&grCode(addDays(ds,1),name,G)==='D')out.push(name+': noc '+fmtD(ds).slice(0,5)+' → dzień '+fmtD(addDays(ds,1)).slice(0,5)+' (0 h odpoczynku)');
-  });
+  const chk=(a,b)=>{const x=grCode(a,name,G),y=grCode(b,name,G),A=shSpan(x),B=shSpan(y);if(!A||!B)return;const h=24+B[0]-A[1];
+    if(h<11)out.push(name+': '+shWord(x)+' '+fmtD(a).slice(0,5)+' → '+shWord(y)+' '+fmtD(b).slice(0,5)+' ('+Math.max(0,h)+' h odpoczynku)')};
+  days.forEach(ds=>{chk(addDays(ds,-1),ds);chk(ds,addDays(ds,1))});
   return [...new Set(out)];
 }
 function applySwapTo(G,x){
@@ -638,9 +655,9 @@ function applySwapTo(G,x){
 function swapCheck(x){
   const w=[],has=graf[x.d1.slice(0,7)]||(x.d2&&graf[x.d2.slice(0,7)]);
   if(!has)return{w:['Brak grafiku na ten miesiąc w aplikacji – zatwierdzenie nie zmieni grafiku.'],graf:false};
-  if(grCode(x.d1,x.from)!==x.s1)w.push(x.from+' nie ma w grafiku zmiany '+(x.s1==='D'?'dziennej':'nocnej')+' '+fmtD(x.d1));
+  if(grCode(x.d1,x.from)!==x.s1)w.push(x.from+' nie ma w grafiku zmiany '+(x.s1==='D'?'dziennej':isP(x.s1)?pTxt(x.s1):'nocnej')+' '+fmtD(x.d1));
   if(grCode(x.d1,x.to))w.push(x.to+' ma już '+grCode(x.d1,x.to)+' w dniu '+fmtD(x.d1));
-  if(x.type==='swap'){if(grCode(x.d2,x.to)!==x.s2)w.push(x.to+' nie ma w grafiku zmiany '+(x.s2==='D'?'dziennej':'nocnej')+' '+fmtD(x.d2));if(grCode(x.d2,x.from))w.push(x.from+' ma już '+grCode(x.d2,x.from)+' w dniu '+fmtD(x.d2))}
+  if(x.type==='swap'){if(grCode(x.d2,x.to)!==x.s2)w.push(x.to+' nie ma w grafiku zmiany '+(x.s2==='D'?'dziennej':isP(x.s2)?pTxt(x.s2):'nocnej')+' '+fmtD(x.d2));if(grCode(x.d2,x.from))w.push(x.from+' ma już '+grCode(x.d2,x.from)+' w dniu '+fmtD(x.d2))}
   const G=clone(graf);applySwapTo(G,x);
   const days=[x.d1,addDays(x.d1,-1),addDays(x.d1,1)].concat(x.d2?[x.d2,addDays(x.d2,-1),addDays(x.d2,1)]:[]);
   restIssues(x.to,days,G).concat(restIssues(x.from,days,G)).forEach(t=>w.push('⛔ '+t+' – art. 132 KP'));
@@ -648,7 +665,7 @@ function swapCheck(x){
 }
 function grParse(txt,v){
   const n=daysIn(v),rows={},names=[];
-  const map=c=>{c=String(c||'').trim().toUpperCase();if(!c)return'';if(/^(U|UW|URL)/.test(c))return'U';if(/^N|^19|NOC/.test(c))return'N';if(/^D|^0?7|DZ/.test(c))return'D';return''};
+  const map=c=>{c=String(c||'').trim().toUpperCase();if(!c)return'';if(/^(U|UW|URL)/.test(c))return'U';const m=/^P?\s*(\d{1,2})(?::00)?\s*[-–—]\s*(\d{1,2})(?::00)?$/.exec(c);if(m){const a=+m[1],b=+m[2]||24;if(a>23||b>24)return'';return a===SH0()&&b===SH0()+12?'D':a===SH0()+12&&b===SH0()?'N':pCode(a,b)}if(/^P/.test(c))return'P';if(/^N|NOC/.test(c)||+c===SH0()+12)return'N';if(/^D/.test(c)||+c===SH0())return'D';return''};
   txt.split(/\r?\n/).forEach(line=>{const c=line.split('\t');const nm=(c[0]||'').trim();if(!nm||/^(pracownik|imi|nazw|osoba|lp)/i.test(nm)||!isNaN(+nm))return;
     const staff=cfg.staff.find(x=>x.toLowerCase()===nm.toLowerCase())||cfg.staff.find(x=>nm.toLowerCase().startsWith(x.toLowerCase().split(' ')[0]))||nm;
     const r={};for(let d=1;d<=n;d++){const m=map(c[d]);if(m)r[d]=m}rows[staff]=r;names.push(staff)});
@@ -697,7 +714,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=t=>new Date(t).toLocaleString('pl-PL',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const hm=t=>new Date(t).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'});
-const shiftName=s=>s==='D'?'☀️ Dzienna 7–19':'🌙 Nocna 19–7';
+const shiftName=s=>s==='D'?'☀️ Dzienna '+dayH():isP(s)?'🕛 Dodatkowa '+pTxt(s):'🌙 Nocna '+nightH();
 const uid=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const num=x=>{if(x==null)return null;const s=String(x).trim().replace(',','.').replace(/[−–—]/g,'-').replace(/\s/g,'');if(s==='')return null;const n=parseFloat(s);return isNaN(n)?null:n};
 const clampInt=(x,a,b,d)=>{const n=parseInt(x,10);return isNaN(n)?d:Math.min(b,Math.max(a,n))};
@@ -766,28 +783,27 @@ function randInfo(r){
 }
 const lateCount=r=>randInfo(r).filter(x=>x.late).length;
 /* punkty zaznaczone zbyt szybko (gap < FAST_GAP) – bez punktów ze zdjęciem i liczbowych */
-function fastItems(r){
+function fastItems(r,lim){
   const arr=[];eachItem(r,(s,it,k,v)=>{if(v&&v.s==='ok'&&it.type==='check'&&!(v.photos&&v.photos.length)&&v.t)arr.push({k,t:v.t,name:it.t,sec:s.t,icon:s.icon||''})});
   arr.sort((a,b)=>a.t-b.t);const out=[];
-  for(let i=1;i<arr.length;i++){const g=arr[i].t-arr[i-1].t;if(g<FAST_GAP)out.push(Object.assign({gap:g},arr[i]))}
+  for(let i=1;i<arr.length;i++){const g=arr[i].t-arr[i-1].t;if(g<(lim||FAST_GAP))out.push(Object.assign({gap:g},arr[i]))}
   return out;
 }
 function ctrlPhotos(r){let n=0;eachItem(r,(s,it,k,v)=>{if((it.type==='photo'||rndOf(r).includes(k))&&v&&(v.photos||[]).length)n++});return n}
 function prevEndFor(t){const pk=prevShiftKey(shiftKeyAt(t));return hist.find(x=>x.kind==='end'&&!x.abandoned&&x.done<=t&&(x.shiftKey?x.shiftKey===pk:t-x.done<4*3600e3))||null}
-const WIN_TXT={end:'6:00–7:00 i 18:00–19:00',start:'7:00–8:00 i 19:00–20:00'};
 function winFor(kind,t){
   const d=new Date(t),m=d.getHours()*60+d.getMinutes(),e=new Date(d);
-  const W=kind==='end'?[[360,420,'N'],[1080,1140,'D']]:[[420,480,'D'],[1140,1200,'N']];
+  const H=SH0()*60,W=kind==='end'?[[H-60,H,'N'],[H+660,H+720,'D']]:[[H,H+60,'D'],[H+720,H+780,'N']];
   for(const [a,b,sh] of W)if(m>=a&&m<b){e.setHours(b/60,0,0,0);return{shift:sh,endTs:e.getTime()}}
   return null;
 }
-function nextWin(kind){const m=new Date().getHours()*60+new Date().getMinutes(),W=kind==='end'?[360,1080]:[420,1140];const n=W.find(x=>x>m);return n!=null?'dziś o '+n/60+':00':'jutro o '+W[0]/60+':00'}
+function nextWin(kind){const m=new Date().getHours()*60+new Date().getMinutes(),H=SH0()*60,W=kind==='end'?[H-60,H+660]:[H,H+720];const n=W.find(x=>x>m);return n!=null?'dziś o '+n/60+':00':'jutro o '+W[0]/60+':00'}
 const AUTO_CLOSE_MIN=30;
 function draftDeadline(d){
   if(d.practice)return d.created+12*3600e3;
   if(d.winEnd)return d.winEnd+AUTO_CLOSE_MIN*60000;
   const c=new Date(d.created);
-  if(d.kind==='audit'){const e=new Date(c);if(c.getHours()>=7)e.setDate(e.getDate()+1);e.setHours(7,AUTO_CLOSE_MIN,0,0);return e.getTime()}
+  if(d.kind==='audit'){const e=new Date(c);if(c.getHours()>=SH0())e.setDate(e.getDate()+1);e.setHours(SH0(),AUTO_CLOSE_MIN,0,0);return e.getTime()}
   return d.created+3*3600e3;
 }
 function checkAbandoned(){
@@ -827,8 +843,8 @@ function shiftGoals(r){
 }
 function recCrew(r){const a=[];[r.filler,r.partner,r.third].forEach(x=>{if(x&&a.indexOf(x)<0)a.push(x)});return a}
 function recalcSales(){if(!draft||!draft.goals)return;const crew=recCrew(draft);draft.goals.forEach(g=>{let s=0;crew.forEach(p=>{const v=((draft.salesBy||{})[p]||{})[g.id];if(v!==''&&v!=null){const n=num(v);if(n!=null)s+=n}});draft.sales[g.id]=s})}
-function salesPerPerson(mk){
-  const ends=hist.filter(r=>r.kind==='end'&&!r.abandoned&&(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7)===mk);
+function salesPerPerson(mk,rows){
+  const ends=rows||hist.filter(r=>r.kind==='end'&&!r.abandoned&&(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7)===mk);
   const ppl={};
   ends.forEach(r=>{const crew=recCrew(r),cs=crew.length||1,sh=(r.shiftKey?keySh(r.shiftKey):r.shift);
     crew.forEach(p=>{const o=ppl[p]||(ppl[p]={sold:{},goal:{},shifts:0});o.shifts++;
@@ -836,6 +852,81 @@ function salesPerPerson(mk){
         const sb=(r.salesBy||{})[p];const sv=sb?(+sb[g.id]||0):Math.round((+(r.sales||{})[g.id]||0)/cs);
         o.sold[g.id]=(o.sold[g.id]||0)+sv})})});
   return ppl;
+}
+/* straty wg osób: straty wpisuje się na całą zmianę, więc liczą się każdemu, kto na niej był;
+   porównanie do średniej stacji na takich samych zmianach (dzień z dniem, noc z nocą) */
+/* które produkty liczą się osobom: zaznaczone w Ustawieniach; domyślnie kiełbaski, kanapki i zapiekanki (bez bułek) */
+const wCnt=w=>w.cnt!=null?!!w.cnt:/kie[łl]b|par[óo]w|hot ?-?dog|kanapk|zapiek/i.test(w.name||'')&&!/bu[łl]k/i.test(w.name||'');
+const wOn=()=>(cfg.waste||[]).filter(wCnt);
+const PPL_MIN=5;/* tyle zmian, zanim pojawi się ocena kolorem */
+function wastePpl(ends){
+  const L=ends.filter(r=>r.kind==='end'&&!r.abandoned&&!r.practice&&(r.wasteItems||[]).length),S={D:{n:0,w:0},N:{n:0,w:0}},ppl={},names={},id1=wOn().map(w=>w.id);
+  wOn().forEach(w=>{names[w.id]=w.name});
+  if(!id1.length)return{ppl,names,n:0,avg:{D:null,N:null}};
+  const sh=r=>(r.shiftKey?keySh(r.shiftKey):r.shift)==='N'?'N':'D',sum=r=>id1.reduce((a,i)=>a+(+(r.waste||{})[i]||0),0);
+  L.forEach(r=>{S[sh(r)].n++;S[sh(r)].w+=sum(r)});
+  L.forEach(r=>{const k=sh(r),t=sum(r);[...new Set(recCrew(r))].forEach(n=>{const o=ppl[n]||(ppl[n]={n:0,w:0,exp:0,it:{},D:0,N:0});o.n++;o[k]++;o.w+=t;o.exp+=S[k].w/S[k].n;id1.forEach(id=>{const v=+(r.waste||{})[id]||0;if(v)o.it[id]=(o.it[id]||0)+v})})});
+  Object.values(ppl).forEach(o=>{o.per=o.w/o.n;o.usual=o.exp/o.n;o.diff=o.exp?Math.round((o.w/o.exp-1)*100):0;
+    const extra=o.per-o.usual;o.lv=o.n<PPL_MIN?0:(o.diff>=30&&extra>=.5)?3:(o.diff>=15&&extra>=.3)?2:1});
+  return{ppl,names,n:L.length,avg:{D:S.D.n?S.D.w/S.D.n:null,N:S.N.n?S.N.w/S.N.n:null}};
+}
+const f1=x=>x.toFixed(1).replace('.',',');
+const LVC={0:['#eef1f5','#6b7280'],1:['#e4f5ea','#16794c'],2:['#fff1cf','#8a5a00'],3:['#fde4e2','#b42318']};
+function wastePplHTML(ends){
+  const W=wastePpl(ends),jm=' szt.',L=Object.entries(W.ppl).sort((a,b)=>(b[1].lv?1:0)-(a[1].lv?1:0)||(b[1].per-b[1].usual)-(a[1].per-a[1].usual));
+  if(!L.length)return '';
+  return '<div class="card"><h2>👤 Straty wg osób</h2><div class="mut small">Liczone: <b>'+wOn().map(w=>esc(w.name)).join(', ')+'</b>. Ile sztuk na zmianę więcej lub mniej niż średnio na stacji na takich samych zmianach (☀️ '+(W.avg.D==null?'–':f1(W.avg.D))+' · 🌙 '+(W.avg.N==null?'–':f1(W.avg.N))+'). Straty wpisujecie na całą zmianę, więc liczą się obu osobom. Sprzedaż nie ma tu wpływu.</div>'+
+    L.map(([n,o])=>{const c=LVC[o.lv];return '<details class="pacc"><summary><b>'+esc(n)+'</b><span class="badge" style="background:'+c[0]+';color:'+c[1]+';margin-left:8px">'+(o.lv?(o.per-o.usual>=.05?'+'+f1(o.per-o.usual):o.per-o.usual<=-.05?'−'+f1(o.usual-o.per):'0')+jm:'za mało zmian')+'</span><span class="mut small" style="margin-left:6px">'+f1(o.per)+jm+'/zm. · '+o.n+' zm.</span></summary>'+
+      '<div class="pi">Zwykle na takich zmianach: <b>'+f1(o.usual)+jm+'</b> · u tej osoby: <b>'+f1(o.per)+jm+'</b></div>'+
+      Object.entries(o.it).sort((a,b)=>b[1]-a[1]).map(([id,v])=>'<div class="pi">'+esc(W.names[id]||'produkt')+': <b>'+v+' szt.</b> <span class="mut small">· '+f1(v/o.n)+' na zmianę'+'</span></div>').join('')+'</details>'}).join('')+'</div>';
+}
+/* kto z czym ma największy problem – 30 dni */
+/* klikanie i czas razem: czas porównany z typowym dla tego samego rodzaju listy (przyjęcie z przyjęciem, zdanie ze zdaniem);
+   jedna lista liczy się najwyżej jako 1,5× typowego czasu, żeby lista zostawiona otwarta nie zasłoniła reszty */
+function paceCalc(rs){
+  const L=rs.filter(r=>r.kind!=='audit'&&!r.practice&&!r.abandoned&&r.filler).map(r=>({r,m:speed(r).mins})),typ={},P={};
+  ['start','end'].forEach(k=>{const v=L.filter(x=>x.r.kind===k&&x.m>0).map(x=>x.m).sort((a,b)=>a-b);typ[k]=v.length?v[v.length>>1]:0});
+  L.forEach(({r,m})=>{const o=P[r.filler]||(P[r.filler]={n:0,c:0,m:0,u:0,q:0,nt:0});o.n++;o.c+=r.blocked||0;o.late=(o.late||0)+lateCount(r);if(m>0&&typ[r.kind]){o.nt++;o.m+=m;o.u+=typ[r.kind];o.q+=Math.min(1.5,m/typ[r.kind])}});
+  Object.values(P).forEach(o=>{o.per=o.c/o.n;o.min=o.nt?o.m/o.nt:null;o.usual=o.nt?o.u/o.nt:null;const t=o.nt?o.q/o.nt:1;
+    const many=o.per>=4,some=o.per>=2,short=t<.9;
+    o.lv=o.n<PPL_MIN?0:(many&&short)||(some&&t<.7)?3:many||(some&&short)||t<.6?2:1;
+    o.why=o.lv===0?'Za mało list, żeby oceniać.':many&&short?'Dużo szybkich kliknięć i krótki czas. Warto porozmawiać.':some&&t<.7?'Szybkie kliknięcia i bardzo krótki czas. Warto porozmawiać.':many?'Dużo szybkich kliknięć, ale czas jest normalny. Możliwe, że najpierw jest obchód, a potem odhaczanie wszystkiego naraz.':some&&short?'Trochę szybkich kliknięć i czas krótszy niż zwykle. Obserwuj.':t<.6?'Mało szybkich kliknięć, ale czas jest bardzo krótki. Obserwuj.':'Spokojne tempo, wszystko w porządku.'});
+  return P;
+}
+function whoCalc(rs){
+  const ends=rs.filter(r=>r.kind==='end'&&!r.abandoned&&!r.practice),Wa=wastePpl(ends),W=Wa.ppl,S=salesPerPerson('',ends),C={},K=paceCalc(rs);
+  let cn=0,cb=0;rs.filter(r=>r.kind==='start'&&!r.practice).forEach(r=>{const b=stats(r).bad;[...new Set(r.prevPeople||[])].forEach(n=>{const o=C[n]||(C[n]={n:0,b:0});o.n++;o.b+=b;cn++;cb+=b})});
+  const avg=cn?cb/cn:0,rows=cfg.staff.map(n=>{
+    const w=W[n],sl=S[n],c=C[n],k=K[n];let gs=0,ss=0;if(sl)cfg.goals.forEach(g=>{gs+=sl.goal[g.id]||0;ss+=sl.sold[g.id]||0});
+    const pc=gs?Math.round(ss/gs*100):null,cp=c?c.b/c.n:0;
+    const v=[w?{t:f1(w.per),lv:w.lv}:null,pc==null?null:{t:pc+'%',lv:sl.shifts<PPL_MIN?0:pc>=100?1:pc>=85?2:3},
+      c?{t:f1(cp),lv:c.n<PPL_MIN?0:cp>=avg*1.4&&cp-avg>=.3?3:cp>=avg*1.15&&cp-avg>=.15?2:1}:null,k?{t:f1(k.per),t2:k.min==null?'':Math.round(k.min)+' min',lv:k.lv}:null];
+    return{n,v,s:v.reduce((a,x)=>a+(x?x.lv===3?10:x.lv===2?1:0:0),0)}}).filter(x=>x.v.some(Boolean)).sort((a,b)=>b.s-a.s);
+  return{rows,W,S,K,avg,names:Wa.names};
+}
+const WHO_TOP=[['🗑️','straty'],['🎯','sprzedaż'],['🧹','stan po zmianie'],['🚫','klikanie i czas']];
+const last30=()=>{const lim=Date.now()-30*864e5;return hist.filter(r=>(r.done||0)>=lim)};
+let whoOpen=-1;/* która ocena ma być rozwinięta na karcie */
+function whoHTML(rs){
+  const rows=whoCalc(rs).rows;if(!rows.length)return '';
+  const top=WHO_TOP,grey=rows.some(x=>x.v.some(y=>y&&!y.lv));
+  return '<div class="card"><h2>🧭 Gdzie kto ma problem – 30 dni</h2><table class="who"><tr><th></th>'+top.map(x=>'<th>'+x[0]+'<br>'+x[1]+'</th>').join('')+'</tr>'+
+    rows.map(x=>'<tr><td><button data-act="empgo" data-n="'+esc(x.n)+'">'+esc(x.n)+'</button></td>'+x.v.map((y,i)=>{const c=LVC[y?y.lv:0];return '<td>'+(y?'<button class="cell" data-act="empgo" data-n="'+esc(x.n)+'" data-i="'+i+'" aria-label="'+esc(x.n+' – '+top[i][1]+': '+y.t)+'" style="background:'+c[0]+';color:'+c[1]+'">'+y.t+(y.t2?'<small>'+y.t2+'</small>':'')+'</button>':'<span style="background:'+c[0]+';color:'+c[1]+'">–</span>')+'</td>'}).join('')+'</tr>').join('')+'</table>'+
+    '<div class="mut small" style="margin-top:10px"><b>Czerwone</b> = najpierw o tym porozmawiaj, <b>żółte</b> = obserwuj, <b>zielone</b> = w porządku.'+(grey?' <b>Szare</b> = mniej niż '+PPL_MIN+' zmian, za wcześnie na ocenę.':'')+'<br>🗑️ '+wOn().map(w=>esc(w.name.toLowerCase())).join(', ')+' – sztuk na zmianę · 🎯 % celu · 🧹 problemy zastane przez następną zmianę · 🚫 szybkie kliknięcia na listę i średni czas listy (czerwone dopiero, gdy klikania jest dużo, a czas krótki). Dotknij pola, żeby zobaczyć szczegóły.</div></div>';
+}
+/* na karcie pracownika: z czego wzięła się każda ocena */
+function whyHTML(n){
+  const rs=last30(),X=whoCalc(rs),x=X.rows.find(y=>y.n===n);if(!x)return '';
+  const w=X.W[n],sl=X.S[n],li=(L,none)=>L.length?L.map(t=>'<div class="pi">'+t+'</div>').join(''):'<div class="mut small">'+none+'</div>';
+  const errs=topErrors(rs.filter(r=>!r.practice&&(r.prevPeople||[]).includes(n)),'start').slice(0,8),F={};
+  rs.filter(r=>r.kind!=='audit'&&!r.practice&&r.filler===n).forEach(r=>fastItems(r,Math.max(FAST_GAP,(+r.tapGap||2)*1000)).forEach(q=>{const k=q.sec+' – '+q.name;F[k]=(F[k]||0)+1}));
+  const body=[
+    ()=>'<div class="pi">Zwykle na takich zmianach: <b>'+f1(w.usual)+' szt.</b> · tutaj: <b>'+f1(w.per)+' szt.</b> <span class="mut small">('+w.n+' zm.)</span></div>'+li(Object.entries(w.it).sort((a,b)=>b[1]-a[1]).map(([id,v])=>esc(X.names[id]||'produkt')+': <b>'+v+' szt.</b> <span class="mut small">· '+f1(v/w.n)+' na zmianę</span>'),'Bez strat.')+'<div class="mut small">Straty wpisujecie na całą zmianę, więc liczą się obu osobom.</div>',
+    ()=>li(cfg.goals.map(g=>{const a=sl.sold[g.id]||0,b=sl.goal[g.id]||0;return esc(g.name)+': <b>'+a+' / '+b+' szt.</b>'+(b?' <span class="mut small">· '+Math.round(a/b*100)+'%</span>':'')}),'Brak produktów celu.'),
+    ()=>'<div class="pi">Średnio na stacji: <b>'+f1(X.avg)+'</b> na zmianę · tutaj: <b>'+x.v[2].t+'</b></div>'+li(errs.map(o=>'<b>'+o.n+'×</b> '+esc(o.t)+' <span class="mut small">· '+esc(o.sec)+'</span>'+(o.mm?'<br><span class="small" style="color:var(--bad)">'+o.mm+'× przy zdaniu było zaznaczone OK</span>':'')),'Następna zmiana nic nie zgłosiła.')+'<div class="mut small">Co zgłosiła następna zmiana. Liczy się obu osobom ze zmiany.</div>',
+    ()=>'<div class="pi"><b>'+esc(X.K[n].why)+'</b></div>'+(X.K[n].min==null?'':'<div class="pi">Średni czas listy: <b>'+f1(X.K[n].min)+' min</b> · zwykle na takich listach: <b>'+f1(X.K[n].usual)+' min</b></div>')+(X.K[n].late?'<div class="pi">📷 Zdjęcia kontrolne zrobione za późno: <b>'+X.K[n].late+'</b></div>':'')+li(Object.entries(F).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>'<b>'+v+'×</b> '+esc(k)),'Brak szczegółów o punktach.')+(Object.keys(F).length?'<div class="mut small">Punkty najczęściej zaznaczane za szybko po poprzednim. To temat do rozmowy, nie dowód.</div>':'')];
+  return '<div class="card" id="why"><h2>🧭 Skąd ta ocena – 30 dni</h2>'+WHO_TOP.map((t,i)=>{const y=x.v[i];if(!y)return '';const c=LVC[y.lv];
+    return '<details class="pacc"'+(whoOpen===i?' open':'')+'><summary>'+t[0]+' <b>'+t[1].charAt(0).toUpperCase()+t[1].slice(1)+'</b><span class="badge" style="background:'+c[0]+';color:'+c[1]+';margin-left:8px">'+y.t+(i===0?' szt./zm.':i===2?' na zmianę':i===3?' na listę'+(y.t2?' · '+y.t2:''):'')+'</span>'+(y.lv?'':'<span class="mut small" style="margin-left:6px">za mało zmian</span>')+'</summary>'+body[i]()+'</details>'}).join('')+'</div>';
 }
 /* cele: cel DZIENNY na produkt; dzień/noc wg podziału (domyślnie 70/30); miesiąc = cel dzienny × liczba dni */
 const goalSplit=()=>{const v=num(cfg.goalSplit);return v==null?70:Math.max(0,Math.min(100,v))};
@@ -855,7 +946,7 @@ function newDraft(kind){
   const rnd=[],n=Math.min(cfg.randomPhotos|0,pool.length);
   while(rnd.length<n)rnd.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
   const pe=kind==='start'?prevEndFor(Date.now()):null;
-  return{v:4,wasteItems:kind==='end'?clone(cfg.waste||[]):[],waste:{},shiftKey:kind!=='audit'?shiftKeyAt(Date.now()):null,taskAct:{},winEnd:kind!=='audit'&&w?w.endTs:null,mgrStart:kind!=='audit'&&!w,kind,night:kind==='audit'?(nightDate()||todayStr()):undefined,id:'z'+Date.now(),created:Date.now(),listAt:0,shift,filler:'',partner:'',third:'',showThird:false,from1:pe?pe.filler||'':((kind==='start'&&w)?((crewOf(keyDate(prevShiftKey(shiftKeyAt(Date.now()))),keySh(prevShiftKey(shiftKeyAt(Date.now()))))||[])[0]||''):''),from2:pe?pe.partner||'':((kind==='start'&&w)?((crewOf(keyDate(prevShiftKey(shiftKeyAt(Date.now()))),keySh(prevShiftKey(shiftKeyAt(Date.now()))))||[])[1]||''):''),oldPhotos:0,sections,randomPhoto:rnd,req:{},
+  return{v:4,wasteItems:kind==='end'?(cfg.waste||[]).map(w=>({id:w.id,name:w.name})):[],waste:{},shiftKey:kind!=='audit'?shiftKeyAt(Date.now()):null,taskAct:{},winEnd:kind!=='audit'&&w?w.endTs:null,mgrStart:kind!=='audit'&&!w,kind,night:kind==='audit'?(nightDate()||todayStr()):undefined,id:'z'+Date.now(),created:Date.now(),listAt:0,shift,filler:'',partner:'',third:'',showThird:false,from1:pe?pe.filler||'':((kind==='start'&&w)?((crewOf(keyDate(prevShiftKey(shiftKeyAt(Date.now()))),keySh(prevShiftKey(shiftKeyAt(Date.now()))))||[])[0]||''):''),from2:pe?pe.partner||'':((kind==='start'&&w)?((crewOf(keyDate(prevShiftKey(shiftKeyAt(Date.now()))),keySh(prevShiftKey(shiftKeyAt(Date.now()))))||[])[1]||''):''),from3:pe?pe.third||'':((kind==='start'&&w)?((crewOf(keyDate(prevShiftKey(shiftKeyAt(Date.now()))),keySh(prevShiftKey(shiftKeyAt(Date.now()))))||[])[2]||''):''),oldPhotos:0,sections,randomPhoto:rnd,req:{},
     photoLimit:cfg.photoLimit,tapGap:cfg.tapGap,blocked:0,lastTap:0,items:{},
     goals:kind==='end'?cfg.goals.filter(g=>gDay(g)>0||g.name).map(g=>({id:g.id,name:g.name,shift:gShift(g,shift)||null,target:gMonth(g)||null})):[],sales:{},salesBy:{},salesPhotos:[],salesPhotoReq:kind==='end'&&!!cfg.salesPhoto&&cfg.goals.length>0,
     deliveries:[],delNote:'',awarie:'',klienci:'',notatka:'',uwagi:'',photos:[],expAct:{},ped:1,stepTs:[],motionOk:false};
@@ -928,8 +1019,6 @@ function reportText(r){
   if(r.lateFinish)L.push('⏰ *Zakończona po czasie:* '+hm(r.done)+' (okno do '+hm(r.winEnd)+')');
   if(r.mgrStart)L.push('🔓 Wypełniona poza oknem czasowym (tryb kierownika)');
   if(r.blocked)L.push('🚫 *Przeklikiwanie:* '+r.blocked+' '+plural(r.blocked,'zaznaczenie','zaznaczenia','zaznaczeń')+' szybciej niż co '+(r.tapGap||2)+' s');
-  if(r.galBlocked)L.push('🖼️ *Próby dodania starego zdjęcia / z galerii:* '+r.galBlocked+' (zablokowane)');
-  if(r.oldPhotos)L.push('🖼️ *UWAGA:* '+r.oldPhotos+' '+plural(r.oldPhotos,'zdjęcie nie zostało zrobione','zdjęcia nie zostały zrobione','zdjęć nie zostało zrobionych')+' na bieżąco (z galerii / stare)');
   if(sp.flag&&!r.blocked)L.push('⚠️ *UWAGA:* '+sp.fast+' pkt zaznaczonych w odstępach poniżej 2 s');
   {const fi=fastItems(r);if(fi.length){L.push('⚡ *Zaznaczone bardzo szybko* (poniżej 2 s):');fi.forEach(x=>L.push('• '+x.sec+' – '+x.name+' ('+(x.gap/1000).toFixed(1)+' s)'))}}
   const lc=lateCount(r);
@@ -1006,7 +1095,7 @@ let me=LS.get('pz_me','');
 if(me&&!localStorage.getItem('pz_intro'))localStorage.setItem('pz_intro','old');
 function myShifts(name,days){
   const out=[],t=todayStr();
-  for(let i=0;i<days;i++){const ds=addDays(t,i),k=ds.slice(0,7),g=graf[k];if(!g||!g.pub)continue;const c=((g.rows||{})[name]||{})[+ds.slice(8)];if(c==='D'||c==='N'||c==='U')out.push({ds,c})}
+  for(let i=0;i<days;i++){const ds=addDays(t,i),k=ds.slice(0,7),g=graf[k];if(!g||!g.pub)continue;const c=((g.rows||{})[name]||{})[+ds.slice(8)];if(isSh(c)||c==='U')out.push({ds,c})}
   return out;
 }
 function privHomeHTML(){
@@ -1022,10 +1111,10 @@ function privHomeHTML(){
   h+=annHomeHTML();
   const ms=myShifts(me,14);
   h+='<button class="crew" data-act="graf"><span class="t">Twoje najbliższe zmiany</span>'+
-    (ms.length?ms.slice(0,5).map((x,i)=>'<span class="r'+(i?'':' nx')+'"><em>'+(x.ds===todayStr()?'dziś':x.ds===addDays(todayStr(),1)?'jutro':new Date(x.ds+'T12:00').toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'numeric'}))+'</em><b>'+(x.c==='D'?'☀️ dzień 7–19':x.c==='N'?'🌙 noc 19–7':'🏖️ urlop')+'</b></span>').join('')
+    (ms.length?ms.slice(0,5).map((x,i)=>'<span class="r'+(i?'':' nx')+'"><em>'+(x.ds===todayStr()?'dziś':x.ds===addDays(todayStr(),1)?'jutro':new Date(x.ds+'T12:00').toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'numeric'}))+'</em><b>'+shTxt(x.c)+'</b></span>').join('')
       :'<span class="r"><b>Brak zmian w opublikowanym grafiku na 2 tygodnie</b></span>')+'</button>';
   {const t=todayStr(),dD=crewOf(t,'D',true),nN=crewOf(t,'N',true);
-   if(dD||nN)h+='<button class="crew" data-act="graf" style="background:#fff;color:inherit;border:1px solid var(--line,#e5e9f0)"><span class="t" style="color:#6b7280">👥 Dziś na zmianie</span><span class="r"><em style="color:#6b7280">☀️ dzień</em><b>'+esc((dD||[]).join(', ')||'—')+'</b></span><span class="r"><em style="color:#6b7280">🌙 noc</em><b>'+esc((nN||[]).join(', ')||'—')+'</b></span></button>';}
+   if(dD||nN)h+='<button class="crew" data-act="graf" style="background:#fff;color:inherit;border:1px solid var(--line,#e5e9f0)"><span class="t" style="color:#6b7280">👥 Dziś na zmianie</span><span class="r"><em style="color:#6b7280">☀️ dzień</em><b>'+esc((dD||[]).join(', ')||'—')+'</b></span><span class="r"><em style="color:#6b7280">🌙 noc</em><b>'+esc((nN||[]).join(', ')||'—')+'</b></span>'+pRow(t).replace(/<em>/g,'<em style="color:#6b7280">')+'</button>';}
   const nb=swaps.filter(x=>x.bOk!==false&&!x.mgr&&(x.from===me||x.to===me)).length;
   const nm=schTarget(),open=schIsOpen(),left=schLeft(),mn=monthName(nm).split(' ')[0],sent=!!((sched[skey(nm)]||{})[me]);
   {const t=todayStr(),lim=Date.now()-7*864e5,mine=swaps.filter(x=>(x.from===me||x.to===me)&&(!x.mgr||(x.mgr.at||0)>lim||(x.d1||'')>=t)).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,3);
@@ -1035,7 +1124,7 @@ function privHomeHTML(){
     tileHTML('graf','👥','c1','Grafik','Cały zespół')+
     tileHTML('swap','🔄','c2','Zamiany zmian',nb?nb+' czeka na kierownika':'Poproś o zamianę')+
 
-    tileHTML('myhours','⏱️','c5','Moje godziny',(()=>{const k=todayStr().slice(0,7),o=graf[k]&&graf[k].pub?hoursOf(me,k):null;return o?(o.d+o.n)+' zmian · '+o.h+' h':'Z grafiku'})())+
+    tileHTML('myhours','⏱️','c5','Moje godziny',(()=>{const k=todayStr().slice(0,7),o=graf[k]&&graf[k].pub?hoursOf(me,k):null;return o?(o.d+o.n+o.p)+' zmian · '+o.h+' h':'Z grafiku'})())+
     tileHTML('mykudos','🏅','c6','Moje wyróżnienia',(()=>{const n=myKudos().length;return n?n+' '+plural(n,'wyróżnienie','wyróżnienia','wyróżnień'):'Wszystko przed Tobą'})())+
     (conList().filter(c=>c.pub).length?tileHTML('mycontests','🏁','c1','Konkursy',conList().filter(c=>c.pub).length+' '+plural(conList().filter(c=>c.pub).length,'konkurs','konkursy','konkursów')):'')+
     (cfg.regalOn!==false?tileHTML('regalme','🧹','c7','Regały',(()=>{const mk=todayStr().slice(0,7);if(!regalEligible().includes(me))return 'Podgląd zespołu';const td=regalTodo(mk,me);return td.length?{t:'Zrób do '+regalNow(mk).dlT,r:td.some(R=>R.late)?1:0}:'Twój: zrobione ✅'})()):'')+
@@ -1062,7 +1151,7 @@ function homeHTML(){
   h+=annHomeHTML();
   if(!cfg.staff.length)h+='<div class="card warn"><h2>⚙️ Pierwsze uruchomienie</h2><div class="small">Kierownik: wejdź w <b>Panel kierownika → Ustawienia</b>, ustaw swój PIN, dodaj pracowników i produkty celu.</div></div>';
   if(auditDue()&&!(draft&&draft.kind==='audit'&&!draft.practice))h+=draft?'<div class="card warn"><h2>🔍 Tej nocy: audyt Caffe MOYA</h2><div class="small">Najpierw dokończ rozpoczętą checklistę.</div></div>'
-    :'<button class="banner" data-act="new" data-kind="audit"><b>🔍 Tej nocy: audyt Caffe MOYA</b><span>Wylosowana noc. Zrób go w dowolnym momencie do 7:00, przed zdaniem zmiany (ok. 20–30 min).</span><br><span class="go">Rozpocznij audyt</span></button>';
+    :'<button class="banner" data-act="new" data-kind="audit"><b>🔍 Tej nocy: audyt Caffe MOYA</b><span>Wylosowana noc. Zrób go w dowolnym momencie do '+SH0()+':00, przed zdaniem zmiany (ok. 20–30 min).</span><br><span class="go">Rozpocznij audyt</span></button>';
   if(draft){
     const st=stats(draft);
     if(draft.practice)h+='<button class="banner" data-act="cont"><b>🧪 Próba kierownika – w trakcie</b><span>'+KIND[draft.kind]+' · nie zapisuje się w raportach</span><br><span class="go">Dokończ</span></button><button class="btn ghost sm" style="margin:0 0 14px" data-act="discard">Przerwij próbę</button>';
@@ -1075,10 +1164,10 @@ function homeHTML(){
       const open=ws[k]||mg;
       return '<button class="ckt'+(ws[k]?' now':open?'':' closed')+'" data-act="'+(open?'new':'closed')+'" data-kind="'+k+'"><span class="i">'+ic+'</span><span class="l">'+l+'</span><span class="s">'+(ws[k]?'Teraz · do '+hm(ws[k].endTs):mg?'Tryb kierownika':'Od '+nextWin(k).replace('dziś o ','').replace('jutro o ','jutro '))+(estMins(k)?' · ok. '+estMins(k)+' min':'')+'</span></button>'};
     h+='<div class="ck">'+ck('start','▶','Przyjęcie zmiany')+ck('end','■','Zdanie zmiany')+'</div>';
-    if(!ws.start&&!ws.end&&!mg)h+='<div class="hint">Przyjęcie 7–8 i 19–20 · zdanie 6–7 i 18–19</div>';
+    if(!ws.start&&!ws.end&&!mg)h+='<div class="hint">Przyjęcie '+winS('start').join(' i ')+' · zdanie '+winS('end').join(' i ')+'</div>';
   }
   {const t=todayStr(),dD=crewOf(t,'D',true),nN=crewOf(t,'N',true);
-   if(dD||nN)h+='<button class="crew" data-act="graf"><span class="t">Dziś na zmianie</span><span class="r"><em>☀️ dzień</em><b>'+esc((dD||[]).join(', ')||'—')+'</b></span><span class="r"><em>🌙 noc</em><b>'+esc((nN||[]).join(', ')||'—')+'</b></span></button>';}
+   if(dD||nN)h+='<button class="crew" data-act="graf"><span class="t">Dziś na zmianie</span><span class="r"><em>☀️ dzień</em><b>'+esc((dD||[]).join(', ')||'—')+'</b></span><span class="r"><em>🌙 noc</em><b>'+esc((nN||[]).join(', ')||'—')+'</b></span>'+pRow(t)+'</button>';}
   {const L=ordersFor(shiftKeyAt(Date.now()));if(L.length)h+='<div class="card warn" style="border-left:6px solid #7c5cff"><h2>📌 Polecenia na tę zmianę</h2>'+L.map(o=>'<div class="pi">• '+esc(o.txt)+' <span class="mut small">– '+esc(o.by||'kierownik')+'</span></div>').join('')+'</div>';}
   {const as=tst.assign[shiftKeyAt(Date.now())];if(as&&as.ids.filter(taskById).length)h+='<div class="card"><h2>🎯 Zadania tej zmiany</h2>'+as.ids.filter(taskById).map(id=>'<div class="pi">'+(tst.pending[id]?'• ':'✅ ')+esc(taskById(id).t)+'</div>').join('')+'</div>';}
   const cm=todayStr().slice(0,7),nmk=skey(nextMonth()),pub=(graf[cm]&&graf[cm].pub)||(graf[nmk]&&graf[nmk].pub);
@@ -1157,7 +1246,7 @@ function fillDraw(d){
 function pickSelf(name){
   const d=draft,{cur,prv}=draftCrew(d),others=cur.filter(n=>n!==name);
   d.filler=name;d.partner=others[0]||'';d.third=others[1]||'';d.showThird=!!others[1];
-  if(d.kind==='start'){d.from1=prv[0]||'';d.from2=prv[1]||''}
+  if(d.kind==='start'){d.from1=prv[0]||'';d.from2=prv[1]||'';d.from3=prv[2]||''}
   d.autoPeople=true;
   if(d.filler&&d.partner&&(d.kind!=='start'||d.from1)&&!d.listAt)d.listAt=Date.now();
   saveDraft();
@@ -1168,16 +1257,16 @@ function peopleHTML(){
   const sel=f=>{const pri=f.startsWith('from')?prv:cur,lst=pri.filter(n=>cfg.staff.includes(n)).concat(cfg.staff.filter(n=>!pri.includes(n)));
     return '<select data-sel="'+f+'"><option value="">— wybierz —</option>'+lst.map(n=>'<option value="'+esc(n)+'"'+(d[f]===n?' selected':'')+'>'+(pri.includes(n)?'📅 ':'')+esc(n)+'</option>').join('')+'</select>'};
   return '<div class="card" id="who"><h2>'+(d.kind==='start'?'▶ Przyjęcie zmiany':d.kind==='audit'?'🔍 Audyt Caffe MOYA':'⏹ Zdanie zmiany')+'</h2>'+(d.kind==='audit'?'<div class="mut small" style="margin-bottom:8px">Pełny audyt wg formularza F-CM-001. Do pomiarów użyj pirometru i termometru bagnetowego.</div>':'')+'<div class="seg">'+
-    (d.kind!=='audit'&&!d.mgrStart?'<div class="segb on" style="text-align:center">'+shiftName(d.shift)+'</div>':[['D','☀️ Dzienna 7–19'],['N','🌙 Nocna 19–7']].map(([k,l])=>'<button class="segb'+(d.shift===k?' on':'')+'" data-act="shift" data-v="'+k+'">'+l+'</button>').join(''))+'</div>'+
+    (d.kind!=='audit'&&!d.mgrStart?'<div class="segb on" style="text-align:center">'+shiftName(d.shift)+'</div>':[['D',shiftName('D')],['N',shiftName('N')]].map(([k,l])=>'<button class="segb'+(d.shift===k?' on':'')+'" data-act="shift" data-v="'+k+'">'+l+'</button>').join(''))+'</div>'+
     (d.drawn&&!d.manualPeople?
-      '<div class="pi" style="margin-top:10px;border:0;background:var(--bg);border-radius:12px;padding:12px"><div class="mut small">🎲 Wylosowano – checklistę wypełnia</div><div style="font-size:22px;font-weight:700;margin:2px 0">'+esc(d.drawn)+'</div><div class="small">'+(d.kind==='start'?'przejmujesz od <b>'+esc([d.from1,d.from2].filter(Boolean).join(', ')||'—')+'</b> · ':'')+'partner <b>'+esc([d.partner,d.third].filter(Boolean).join(', ')||'—')+'</b>'+nextTxt(d)+'</div>'+(d.kind==='start'&&!d.from1?'<label class="fld" style="margin-top:8px">Przejmuję zmianę od'+sel('from1')+'</label><label class="fld">Przejmuję zmianę od (druga osoba)'+sel('from2')+'</label>':'')+'<div class="mut small" style="margin-top:6px">Losowanie dba o to, żeby wszyscy wypełniali listy po równo.'+(d.kind==='end'?' Zdanie zmiany robi zwykle osoba, która nie robiła przyjęcia.':'')+'</div></div>'+
+      '<div class="pi" style="margin-top:10px;border:0;background:var(--bg);border-radius:12px;padding:12px"><div class="mut small">🎲 Wylosowano – checklistę wypełnia</div><div style="font-size:22px;font-weight:700;margin:2px 0">'+esc(d.drawn)+'</div><div class="small">'+(d.kind==='start'?'przejmujesz od <b>'+esc([d.from1,d.from2,d.from3].filter(Boolean).join(', ')||'—')+'</b> · ':'')+'partner <b>'+esc([d.partner,d.third].filter(Boolean).join(', ')||'—')+'</b>'+nextTxt(d)+'</div>'+(d.kind==='start'&&!d.from1?'<label class="fld" style="margin-top:8px">Przejmuję zmianę od'+sel('from1')+'</label><label class="fld">Przejmuję zmianę od (druga osoba)'+sel('from2')+'</label>'+(d.from3||prv.length>2?'<label class="fld">Przejmuję zmianę od (trzecia osoba)'+sel('from3')+'</label>':''):'')+'<div class="mut small" style="margin-top:6px">Losowanie dba o to, żeby wszyscy wypełniali listy po równo.'+(d.kind==='end'?' Zdanie zmiany robi zwykle osoba, która nie robiła przyjęcia.':'')+'</div></div>'+
       '<button class="btn ghost sm" data-act="manualpeople">✏️ Wylosowanej osoby nie ma na zmianie? Wybierz ręcznie</button>'
     :cur.length>=2&&!d.manualPeople?
       '<div class="lab" style="margin-top:10px">Kto wypełnia? Kliknij siebie</div><div class="grid2" style="margin:6px 0 0">'+cur.map(n=>'<button class="btn'+(d.filler===n?'':' ghost')+'" style="margin:0" data-act="pickself" data-v="'+esc(n)+'">'+(d.filler===n?'✅ ':'')+esc(n)+'</button>').join('')+'</div>'+
-      (d.filler?'<div class="pi small" style="margin-top:10px;border:0;background:var(--bg);border-radius:10px;padding:10px">👥 Z grafiku: '+(d.kind==='start'?'przejmujesz od <b>'+esc([d.from1,d.from2].filter(Boolean).join(', ')||'—')+'</b> · ':'')+'partner <b>'+esc([d.partner,d.third].filter(Boolean).join(', ')||'—')+'</b>'+nextTxt(d)+'</div>':'')+
+      (d.filler?'<div class="pi small" style="margin-top:10px;border:0;background:var(--bg);border-radius:10px;padding:10px">👥 Z grafiku: '+(d.kind==='start'?'przejmujesz od <b>'+esc([d.from1,d.from2,d.from3].filter(Boolean).join(', ')||'—')+'</b> · ':'')+'partner <b>'+esc([d.partner,d.third].filter(Boolean).join(', ')||'—')+'</b>'+nextTxt(d)+'</div>':'')+
       '<button class="btn ghost sm" data-act="manualpeople">✏️ Ktoś inny niż w grafiku? Wybierz ręcznie</button>'
     :(cur.length>=2?'<div class="mut small" style="margin-top:8px">Wybór ręczny'+(d.drawn?' – kierownik zobaczy, że listę wypełnił(a) ktoś inny niż wylosowana osoba':'')+'. <a href="#" data-act="autopeople">'+(d.drawn?'Wróć do losowania':'Wróć do grafiku')+'</a></div>':'')+
-    (d.kind==='start'?'<label class="fld">Przejmuję zmianę od'+sel('from1')+'</label><label class="fld">Przejmuję zmianę od (druga osoba)'+sel('from2')+'</label>':'')+
+    (d.kind==='start'?'<label class="fld">Przejmuję zmianę od'+sel('from1')+'</label><label class="fld">Przejmuję zmianę od (druga osoba)'+sel('from2')+'</label>'+(d.from3||prv.length>2?'<label class="fld">Przejmuję zmianę od (trzecia osoba)'+sel('from3')+'</label>':''):'')+
     '<label class="fld">Wypełnia checklistę'+sel('filler')+'</label>'+
     '<label class="fld">Partner na zmianie'+sel('partner')+'</label>'+
     (d.showThird||d.third?'<label class="fld">Trzecia osoba<div class="ed" style="margin-top:4px">'+sel('third')+'<button class="xb" data-act="rm3" aria-label="Usuń">✕</button></div></label>'
@@ -1255,7 +1344,7 @@ function detailHTML(r){
     kp('⏱ '+sp.mins+' min'+(sp.openM-sp.mins>=5?' <span style="font-weight:400">(otwarta '+sp.openM+')</span>':''))+(mv&&!mv.none?kp('🚶 ~'+mv.m+' m'):'')+(sg&&sg.avg!=null?kp('🎯 cel '+sg.avg+'%',sg.avg>=100?'ok':sg.avg<80?'bad':'w'):'')+(n?kp('📷 '+n):'')+'</div></div>';
   /* kontrola */
   h+='<div class="card'+(is.some(x=>x.p===1)?' warn':'')+'"><h2>'+(is.length?'⚠️ Do sprawdzenia':'✅ Bez uwag kontrolnych')+'</h2>'+
-    (is.length?is.map(x=>'<div class="ctl p'+x.p+'">'+esc(x.t)+'</div>').join(''):'<div class="mut small">Brak szybkiego klikania, zdjęć z galerii, spóźnionych zdjęć i niezgodności.</div>');
+    (is.length?is.map(x=>'<div class="ctl p'+x.p+'">'+esc(x.t)+'</div>').join(''):'<div class="mut small">Brak szybkiego klikania, spóźnionych zdjęć i niezgodności.</div>');
   const fi=fastItems(r);if(fi.length)h+='<div class="lab" style="margin-top:10px">⚡ Zaznaczone bardzo szybko (poniżej '+(FAST_GAP/1000)+' s)</div>'+fi.map(x=>'<div class="ctl p2">'+esc(x.icon)+' '+esc(x.sec)+' – '+esc(x.name)+' <span class="mut small">('+(x.gap/1000).toFixed(1)+' s od poprzedniego)</span></div>').join('');
   const ri=randInfo(r);if(ri.length)h+='<div class="lab" style="margin-top:10px">🎲 Kontrola losowa (limit '+(r.photoLimit||60)+' s)</div>'+ri.map(x=>'<div class="ctl">'+esc(x.t)+': '+esc(x.txt)+'</div>').join('');
   if(mv&&mv.per)h+='<div class="lab" style="margin-top:10px">🚶 Ruch wg stref</div><div class="small">'+esc(mv.per)+'</div>';
@@ -1319,23 +1408,8 @@ function topErrorsHTML(rs){
   return '<div class="card"><h2>❗ Najczęstsze problemy – 30 dni</h2>'+(x||'<div class="mut small">Brak zgłoszonych problemów w ostatnich 30 dniach.</div>')+'</div>';
 }
 function statsHTML(){
-  const now=Date.now(),lim=now-30*864e5,rs=hist.filter(r=>(r.done||0)>=lim);
-  const tbl=(head,rows)=>'<div class="scroll"><table class="tbl"><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+rows.join('')+'</table></div>';
-  const red=v=>v?'<b class="r">'+v+'</b>':'–';
-  const nf=fastFlagN();
-  let h='<div class="card slist noprint"><button class="srow" data-act="rushmgr"><span class="si">⚡</span><span class="st"><b>Przeklikiwanie wg osób</b><span>'+(nf?fastFlagTxt(nf):'Bez sygnałów w tym miesiącu')+'</span></span><span class="sc">›</span></button></div>';
-  const A={};
-  rs.filter(r=>r.kind==='start').forEach(r=>{const st=stats(r),mm=mismatches(r).length;(r.prevPeople||[]).forEach(n=>{const o=A[n]||(A[n]={n:0,bad:0,mis:0});o.n++;o.bad+=st.bad;o.mis+=mm})});
-  const ar=Object.entries(A).sort((a,b)=>(b[1].mis-a[1].mis)||(b[1].bad/b[1].n-a[1].bad/a[1].n));
-  h+='<div class="card"><h2>🧹 Stan stacji po zmianie</h2><div class="mut small">Co zastała następna zmiana u osób, od których ją przejęła (30 dni). <b>Niezgodności</b> = przy zdaniu zmiany zaznaczone OK, a następna zmiana znalazła problem.</div>'+
-    (ar.length?tbl(['Osoba','Zmiany','Zastane probl.','Niezgodności'],ar.map(([n,o])=>'<tr><td>'+esc(n)+'</td><td>'+o.n+'</td><td>'+red(o.bad)+'</td><td>'+red(o.mis)+'</td></tr>')):'<div class="mut small">Brak danych.</div>')+'</div>';
-  h+=topErrorsHTML(rs);
-  const F={};
-  rs.forEach(r=>{if(!r.filler)return;const o=F[r.filler]||(F[r.filler]={n:0,mins:0,blocked:0,late:0});o.n++;o.mins+=speed(r).mins;o.blocked+=r.blocked||0;o.late+=lateCount(r);o.old=(o.old||0)+(r.oldPhotos||0)+(r.galBlocked||0)});
-  const fr=Object.entries(F).sort((a,b)=>(b[1].blocked+b[1].late*3)-(a[1].blocked+a[1].late*3));
-  h+='<div class="card"><h2>🔍 Rzetelność wypełniania</h2><div class="mut small">🚫 = zaznaczenia szybsze niż ustawiony odstęp · 🖼️ = zdjęcia z galerii/stare · ⏳ = zdjęcie kontrolne za późno (nie było go w tym miejscu przy ✓)</div>'+
-    (fr.length?tbl(['Wypełnia','Listy','Śr. czas fakt.','🚫','🖼️','⏳'],fr.map(([n,o])=>'<tr><td>'+esc(n)+'</td><td>'+o.n+'</td><td>'+Math.round(o.mins/o.n)+' min</td><td>'+red(o.blocked)+'</td><td>'+red(o.old)+'</td><td>'+red(o.late)+'</td></tr>')):'<div class="mut small">Brak danych.</div>')+'</div>';
-  return h;
+  const rs=last30(),h=whoHTML(rs);
+  return (h||'<div class="card"><h2>🧭 Gdzie kto ma problem – 30 dni</h2><div class="mut small">Jeszcze brak danych. Ranking pojawi się po pierwszych checklistach.</div></div>')+topErrorsHTML(rs);
 }
 
 const expAddsTxt=e=>(e.adds||[]).length?' · dopisano: '+e.adds.map(a=>'+'+a.qty+' '+esc(a.by)).join(', '):'';
@@ -1606,7 +1680,7 @@ function taskMgrHTML(){
 function swapHTML(){
   if(!swDraft)swDraft={type:'swap',from:sync.role==='priv'?me:'',to:'',d1:'',s1:'D',d2:'',s2:'N',note:''};
   const d=swDraft,sel=f=>'<select data-sw="'+f+'"><option value="">— wybierz —</option>'+cfg.staff.map(n=>'<option value="'+esc(n)+'"'+(d[f]===n?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>';
-  const shc=f=>'<div class="chips" style="margin-top:6px">'+[['D','☀️ Dzień'],['N','🌙 Noc']].map(([k,l])=>'<button class="chip'+(d[f]===k?' on':'')+'" data-act="swsh" data-f="'+f+'" data-v="'+k+'">'+l+'</button>').join('')+'</div>';
+  const shc=f=>'<div class="chips" style="margin-top:6px">'+[['D','☀️ Dzień'],['N','🌙 Noc']].concat([...new Set(pCodes().concat(isP(d[f])?[d[f]]:[]))].map(c=>[c,'🕛 '+pTxt(c)])).map(([k,l])=>'<button class="chip'+(d[f]===k?' on':'')+'" data-act="swsh" data-f="'+f+'" data-v="'+k+'">'+l+'</button>').join('')+'</div>';
   const t=todayStr(),open=swaps.filter(x=>!x.mgr&&x.bOk!==false),done=swaps.filter(x=>(x.mgr||x.bOk===false)&&Date.now()-(x.mgr?x.mgr.at:x.bAt)<14*864e5);
   let h='';
   const waitB=[],waitM=open;
@@ -1615,10 +1689,10 @@ function swapHTML(){
   if(waitM.length)h+='<div class="card"><h2>⏳ Czekają na kierownika</h2>'+waitM.map(x=>'<div class="pi">'+esc(swTxt(x))+'<br><button class="btn ghost sm" data-act="swnotify" data-id="'+x.id+'">📤 Powiadom kierownika (WhatsApp)</button></div>').join('')+'</div>';
   h+='<div class="card" id="swform"><h2>＋ Nowa prośba o zamianę</h2><div class="mut small">Zamiana zmian między dwiema osobami – każda oddaje jedną swoją zmianę i bierze zmianę drugiej osoby.</div>'+
     '<label class="fld">'+'Osoba 1 – kto prosi o zamianę'+sel('from')+'</label>'+
-    (d.from?(()=>{const up=[];for(let i=0;i<45;i++){const ds=addDays(t,i),c=grCode(ds,d.from);if(c==='D'||c==='N')up.push([ds,c])}return up.length?'<div class="lab">Wybierz z grafiku:</div><div class="chips">'+up.slice(0,12).map(([ds,c])=>'<button class="chip'+(d.d1===ds&&d.s1===c?' on':'')+'" style="padding:6px 10px;font-size:13px" data-act="swpick" data-f="1" data-ds="'+ds+'" data-v="'+c+'">'+(c==='D'?'☀️':'🌙')+' '+fmtD(ds).slice(0,5)+'</button>').join('')+'</div>':''})():'')+
+    (d.from?(()=>{const up=[];for(let i=0;i<45;i++){const ds=addDays(t,i),c=grCode(ds,d.from);if(isSh(c))up.push([ds,c])}return up.length?'<div class="lab">Wybierz z grafiku:</div><div class="chips">'+up.slice(0,12).map(([ds,c])=>'<button class="chip'+(d.d1===ds&&d.s1===c?' on':'')+'" style="padding:6px 10px;font-size:13px" data-act="swpick" data-f="1" data-ds="'+ds+'" data-v="'+c+'">'+shIco(c)+' '+fmtD(ds).slice(0,5)+'</button>').join('')+'</div>':''})():'')+
     '<label class="fld">'+'Zmiana osoby 1 – data'+'<input type="date" data-sw="d1" min="'+t+'" value="'+esc(d.d1)+'"></label>'+shc('s1')+
     '<label class="fld">'+'Osoba 2 – z kim się zamienia'+sel('to')+'</label>'+
-    (d.to?(()=>{const up=[];for(let i=0;i<45;i++){const ds=addDays(t,i),c=grCode(ds,d.to);if(c==='D'||c==='N')up.push([ds,c])}return up.length?'<div class="lab">Zmiany osoby 2 z grafiku:</div><div class="chips">'+up.slice(0,12).map(([ds,c])=>'<button class="chip'+(d.d2===ds&&d.s2===c?' on':'')+'" style="padding:6px 10px;font-size:13px" data-act="swpick" data-f="2" data-ds="'+ds+'" data-v="'+c+'">'+(c==='D'?'☀️':'🌙')+' '+fmtD(ds).slice(0,5)+'</button>').join('')+'</div>':''})():'')+
+    (d.to?(()=>{const up=[];for(let i=0;i<45;i++){const ds=addDays(t,i),c=grCode(ds,d.to);if(isSh(c))up.push([ds,c])}return up.length?'<div class="lab">Zmiany osoby 2 z grafiku:</div><div class="chips">'+up.slice(0,12).map(([ds,c])=>'<button class="chip'+(d.d2===ds&&d.s2===c?' on':'')+'" style="padding:6px 10px;font-size:13px" data-act="swpick" data-f="2" data-ds="'+ds+'" data-v="'+c+'">'+shIco(c)+' '+fmtD(ds).slice(0,5)+'</button>').join('')+'</div>':''})():'')+
     (true?'<label class="fld">Zmiana osoby 2 – data<input type="date" data-sw="d2" min="'+t+'" value="'+esc(d.d2)+'"></label>'+shc('s2'):'')+
     '<label class="fld">Uwagi (opcjonalnie)<input data-sw="note" value="'+esc(d.note)+'" placeholder="np. wizyta u lekarza"></label>'+
     '<button class="btn" data-act="swsend">📨 Wyślij prośbę do kierownika</button><div class="mut small" style="margin-top:6px">Prośbę zgłasza jedna osoba – ustal zamianę wcześniej z drugą osobą. Decyzję podejmuje kierownik.</div></div>';
@@ -1632,23 +1706,23 @@ function grTable(v,edit,hl){
   for(let d=1;d<=n;d++){const ds=k+'-'+String(d).padStart(2,'0');h+='<th class="'+(isWe(v,d)?'we':'')+'"'+(ds===t?' style="background:var(--amber)"':'')+'>'+d+'<br><span style="font-weight:400;color:var(--mut)">'+DOW[(new Date(v.y,v.m,d).getDay()+6)%7]+'</span></th>'}
   h+='</tr>';
   names.forEach((nm,i)=>{const r=g.rows[nm]||{},md=(g.mod||{})[nm]||{};h+='<tr'+(hl&&hl===nm?' style="outline:2px solid var(--navy)"':'')+'><td class="n">'+esc(nm)+'</td>';
-    for(let d=1;d<=n;d++){const c=r[d],st=c?'background:'+GRC[c].bg+';color:'+GRC[c].fg+';font-weight:800;':'';h+='<td'+(edit?' data-act="grcell" data-n="'+i+'" data-d="'+d+'"':'')+' class="'+(!c&&isWe(v,d)?'we':'')+'" style="'+st+(md[d]?'box-shadow:inset 0 0 0 2px #dc2626;':'')+(edit?'cursor:pointer':'')+'">'+(c||'')+'</td>'}h+='</tr>'});
+    for(let d=1;d<=n;d++){const c=r[d],st=c?'background:'+(GRC[c]||GRC.P).bg+';color:'+(GRC[c]||GRC.P).fg+';font-weight:800;'+(isP(c)&&c!=='P'?'font-size:9.5px;letter-spacing:-.3px;padding-left:0;padding-right:0;':''):'';h+='<td'+(edit?' data-act="grcell" data-n="'+i+'" data-d="'+d+'"':'')+' class="'+(!c&&isWe(v,d)?'we':'')+'" style="'+st+(md[d]?'box-shadow:inset 0 0 0 2px #dc2626;':'')+(edit?'cursor:pointer':'')+'">'+(isP(c)&&c!=='P'?pTxt(c):c||'')+'</td>'}h+='</tr>'});
   h+='<tr><td class="n">☀️ / 🌙</td>';
-  for(let d=1;d<=n;d++){let D=0,N=0;names.forEach(nm=>{const c=(g.rows[nm]||{})[d];if(c==='D')D++;if(c==='N')N++});h+='<td style="font-size:11px;font-weight:700;'+(D<2||N<2?'background:var(--badbg);color:var(--bad)':'')+'">'+D+'/'+N+'</td>'}
-  return h+'</tr></table></div>';
+  for(let d=1;d<=n;d++){let D=0,N=0,P=0;names.forEach(nm=>{const c=(g.rows[nm]||{})[d];if(c==='D')D++;if(c==='N')N++;if(isP(c))P++});h+='<td style="font-size:11px;font-weight:700;'+(D<2||N<2?'background:var(--badbg);color:var(--bad)':'')+'">'+D+'/'+N+(P?'<br><span style="color:#0f766e">+'+P+'</span>':'')+'</td>'}
+  return h+'</tr></table></div>'+(names.some(nm=>Object.values(g.rows[nm]||{}).some(isP))?'<div class="mut small" style="margin-top:6px"><b style="color:#0f766e">Zielone</b> = dodatkowa osoba (P = 12–24)</div>':'');
 }
 function grafMgrHTML(){
   const v=grView||{y:new Date().getFullYear(),m:new Date().getMonth()},k=skey(v),g=graf[k];
   let h='<div class="card"><div class="seg"><button class="segb" data-act="grm" data-v="-1">‹</button><button class="segb on" style="flex:3">'+esc(monthName(v))+'</button><button class="segb" data-act="grm" data-v="1">›</button></div>'+
     (g?'<div class="chips" style="margin-top:10px"><button class="chip'+(g.pub?' on':'')+'" data-act="grpub">'+(g.pub?'👁️ Widoczny dla zespołu':'🙈 Ukryty przed zespołem')+'</button></div>':'')+'</div>';
-  h+='<div class="card"><h2>📋 Wklej z Excela</h2><div class="mut small">W Excelu zaznacz wiersze: <b>imię | 1 | 2 | … | 31</b> → Ctrl+C → wklej tutaj. Rozpoznaje D / N / 7-19 / 19-7 / U (urlop); reszta = wolne.</div>'+
+  h+='<div class="card"><h2>📋 Wklej z Excela</h2><div class="mut small">W Excelu zaznacz wiersze: <b>imię | 1 | 2 | … | 31</b> → Ctrl+C → wklej tutaj. Rozpoznaje D / N / P (12–24) / U (urlop) oraz godziny, np. '+dayH()+', '+nightH()+' albo 10–18 dla dodatkowej osoby; reszta = wolne.</div>'+
     '<textarea id="grpaste" rows="3" placeholder="Wklej tutaj…" style="margin-top:8px"></textarea><button class="btn sm" data-act="grimport">Wczytaj do: '+esc(monthName(v))+'</button></div>';
   h+='<div class="card"><h2>✏️ Grafik</h2><div class="mut small">Wybierz rodzaj i dotykaj komórek. Czerwona ramka = zmienione po zamianie. Wiersz ☀️/🌙 na czerwono = mniej niż 2 osoby.</div><div class="brush">'+
-    [['D','☀️ Dzień'],['N','🌙 Noc'],['U','Urlop'],['','✕ Wolne']].map(([c,l])=>'<button class="chip'+(grBrush===c?' on':'')+'" data-act="grbrush" data-v="'+c+'">'+l+'</button>').join('')+'</div>'+grTable(v,true)+'</div>';
+    [['D','☀️ Dzień'],['N','🌙 Noc'],[pCode(...grPH),'🕛 '+pTxt(pCode(...grPH))],['U','Urlop'],['','✕ Wolne']].map(([c,l])=>'<button class="chip'+(grBrush===c?' on':'')+'" data-act="grbrush" data-v="'+c+'">'+l+'</button>').join('')+'</div>'+(isP(grBrush)?'<div class="ed" style="margin:0 0 10px"><span class="small mut">Dodatkowa osoba od</span><select data-grph="0" style="width:80px;flex:none">'+hOpt(6,20,grPH[0])+'</select><span class="small mut">do</span><select data-grph="1" style="width:80px;flex:none">'+hOpt(10,24,grPH[1])+'</select></div>':'')+grTable(v,true)+'</div>';
   if(g){
     const names=Object.keys(g.rows);
     h+='<div class="card"><h2>⏱ Zmiany i godziny</h2><div class="scroll"><table class="tbl"><tr><th>Osoba</th><th>Zmiany</th><th>Godziny</th><th>Noce</th><th>Urlop</th></tr>'+
-      names.map(nm=>{const r=Object.values(g.rows[nm]),z=r.filter(c=>c==='D'||c==='N').length;return '<tr><td>'+esc(nm)+'</td><td>'+z+'</td><td>'+z*12+' h</td><td>'+r.filter(c=>c==='N').length+'</td><td>'+(r.filter(c=>c==='U').length||'–')+'</td></tr>'}).join('')+'</table></div>';
+      names.map(nm=>{const r=Object.values(g.rows[nm]),z=r.filter(isSh).length;return '<tr><td>'+esc(nm)+'</td><td>'+z+'</td><td>'+r.reduce((a,c)=>a+cLen(c),0)+' h</td><td>'+r.filter(c=>c==='N').length+'</td><td>'+(r.filter(c=>c==='U').length||'–')+'</td></tr>'}).join('')+'</table></div>';
     const iss=[];names.forEach(nm=>{const ds=[];for(let d=1;d<=daysIn(v);d++)ds.push(k+'-'+String(d).padStart(2,'0'));restIssues(nm,ds).forEach(x=>iss.push(x))});
     if(iss.length)h+='<div class="pi" style="color:var(--bad)">⛔ Odpoczynek 11 h (art. 132 KP):<br>'+[...new Set(iss)].map(esc).join('<br>')+'</div>';
     h+='</div>';
@@ -1665,7 +1739,7 @@ function grafHTML(){
   let h='<div class="card"><div class="seg"><button class="segb" data-act="grv" data-v="'+(ks[i-1]||'')+'"'+(i>0?'':' disabled')+'>‹</button><button class="segb on" style="flex:3">'+esc(monthName(v))+'</button><button class="segb" data-act="grv" data-v="'+(ks[i+1]||'')+'"'+(i<ks.length-1?'':' disabled')+'>›</button></div>'+
     '<label class="fld">Pokaż moje zmiany<select data-grmine="1"><option value="">— wszyscy —</option>'+Object.keys(graf[k].rows).map(n=>'<option value="'+esc(n)+'"'+(grMine===n?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label></div>';
   if(grMine&&graf[k].rows[grMine]){const r=graf[k].rows[grMine],ds=Object.keys(r).map(Number).sort((a,b)=>a-b),z=ds.filter(d=>r[d]!=='U').length;
-    h+='<div class="card"><h2>👤 '+esc(grMine)+' – '+z+' zmian ('+z*12+' h)</h2>'+ds.map(d=>{const dd=k+'-'+String(d).padStart(2,'0');return '<div class="pi"'+(dd===todayStr()?' style="font-weight:800"':'')+'>'+DOW[(new Date(v.y,v.m,d).getDay()+6)%7]+' '+fmtD(dd).slice(0,5)+' – '+(r[d]==='D'?'☀️ dzień 7–19':r[d]==='N'?'🌙 noc 19–7':'urlop')+'</div>'}).join('')+'</div>'}
+    h+='<div class="card"><h2>👤 '+esc(grMine)+' – '+z+' zmian ('+ds.reduce((a,d)=>a+cLen(r[d]),0)+' h)</h2>'+ds.map(d=>{const dd=k+'-'+String(d).padStart(2,'0');return '<div class="pi"'+(dd===todayStr()?' style="font-weight:800"':'')+'>'+DOW[(new Date(v.y,v.m,d).getDay()+6)%7]+' '+fmtD(dd).slice(0,5)+' – '+shTxt(r[d])+'</div>'}).join('')+'</div>'}
   return h+'<div class="card"><h2>📅 Grafik zespołu</h2>'+grTable(v,false,grMine)+'</div>';
 }
 function swapMgrHTML(){
@@ -1684,8 +1758,6 @@ function repIssues(r){
   if(r.abandoned)add(1,'⛔ Checklista nieukończona'+(r.autoClosed?' – zamknięta automatycznie '+hm(r.done)+(r.allChecked?' (punkty zaznaczone, brak „Zakończ”)':''):' (porzucona)'));
   if(r.kind==='audit'){const sc=auditScore(r);if(sc.pct<90)add(sc.pct<80?1:2,'🔍 Wynik audytu: '+String(sc.pct).replace('.',',')+'%')}
   const mm=mismatches(r);if(mm.length)add(2,'🔴 Niezgodności: '+mm.length+' – poprzednia zmiana zaznaczyła OK, a stan był zły');
-  if(r.oldPhotos)add(2,'🖼️ Zdjęcia z galerii / stare: '+r.oldPhotos);
-  if(r.galBlocked)add(2,'🖼️ Próby dodania zdjęcia z galerii: '+r.galBlocked+' (zablokowane)');
   const lc=lateCount(r);if(lc)add(2,'⏳ Zdjęcia kontrolne za późno: '+lc);
   const sp=speed(r);if(r.blocked)add(2,'🚫 Przeklikiwanie: '+r.blocked+' '+plural(r.blocked,'zaznaczenie','zaznaczenia','zaznaczeń'));else if(sp.flag)add(2,'⚠️ Szybkie zaznaczanie: '+sp.fast+' pkt');
   const mv=moveInfo(r);if(mv)mv.flags.forEach(f=>add(2,f.s));
@@ -1704,7 +1776,7 @@ function missingLists(){
   for(let i=0;i<4;i++){const ds=addDays(todayStr(),-i);
     for(const sh of ['D','N']){const key=ds+sh;
       for(const kind of ['start','end']){
-        const base=new Date(ds+'T00:00');const endH=kind==='start'?(sh==='D'?8:20):(sh==='D'?19:31);
+        const base=new Date(ds+'T00:00');const endH=SH0()+(kind==='start'?(sh==='D'?1:13):(sh==='D'?12:24));
         const winStart=base.getTime()+(endH-1)*3600e3,deadline=base.getTime()+endH*3600e3+2*3600e3;
         if(winStart<first||deadline>now||now-deadline>3*864e5)continue;
         if(hist.some(r=>r.kind===kind&&r.shiftKey===key))continue;
@@ -1736,7 +1808,7 @@ function dDetailHTML(r){
   const I=dIssues(r),T=dTexts(r),sh=r.kind==='audit'?'🌙 noc':(r.shiftKey?keySh(r.shiftKey):r.shift)==='N'?'🌙 noc':'☀️ dzień';let all=0;eachItem(r,(s,it,k,v)=>{if(v)all++});
   let h='<div class="card"><h2>'+KIND_IC[r.kind]+' '+esc(KIND[r.kind])+'</h2><div class="small">'+sh+' · '+fmt(r.done)+'</div>'+
     '<div class="small" style="margin-top:6px">Wypełnia: <b>'+esc(r.filler||'—')+'</b>'+(r.partner?' · partner: <b>'+esc([r.partner,r.third].filter(Boolean).join(', '))+'</b>':'')+'</div>'+
-    (r.kind==='start'&&(r.from1||r.from2)?'<div class="mut small">Przejęte od: '+esc([r.from1,r.from2].filter(Boolean).join(', '))+'</div>':'')+
+    (r.kind==='start'&&(r.from1||r.from2||r.from3)?'<div class="mut small">Przejęte od: '+esc([r.from1,r.from2,r.from3].filter(Boolean).join(', '))+'</div>':'')+
     ((r.nextPeople||[]).length?'<div class="mut small">Zdane dla: '+esc(r.nextPeople.join(', '))+'</div>':'')+
     (r.abandoned?'<div class="small" style="margin-top:6px;color:#b77900">Lista nie została dokończona w czasie.</div>':'')+'</div>';
   if(r.kind==='audit'){const sc=auditScore(r);h+='<div class="card" style="text-align:center"><div class="mut small">Wynik audytu Caffe MOYA</div><div class="score" style="color:'+(sc.pct>=90?'var(--ok)':sc.pct>=80?'#b77900':'var(--bad)')+'">'+String(sc.pct).replace('.',',')+'%</div></div>'}
@@ -1774,7 +1846,7 @@ function devsHTML(){
   return h;
 }
 /* ===== realizacja celów sprzedaży ===== */
-let wasteMk=null,rushMk=null,empSel='',empMk=null;
+let wasteMk=null,empSel='',empMk=null;
 /* karta pracownika – wszystko o jednej osobie w jednym miejscu (do rozmowy 1:1) */
 function empStats(name,mk){
   const inM=r=>(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7)===mk;
@@ -1783,11 +1855,12 @@ function empStats(name,mk){
   const starts=mine.filter(r=>r.kind==='start').length,ends=mine.filter(r=>r.kind==='end').length;
   const auds=rs.filter(r=>r.kind==='audit'&&people(r).indexOf(name)>=0).length;
   const abandoned=mine.filter(r=>r.abandoned).length,late=mine.filter(r=>r.lateFinish).length;
-  let fast=0,lateC=0,gal=0,blk=0,mm=0;mine.forEach(r=>{fast+=fastItems(r).length;lateC+=lateCount(r);gal+=(r.oldPhotos||0)+(r.galBlocked||0);blk+=r.blocked||0;mm+=mismatches(r).length});
+  let fast=0,lateC=0,blk=0,mm=0;mine.forEach(r=>{fast+=fastItems(r).length;lateC+=lateCount(r);blk+=r.blocked||0});
+  rs.filter(r=>r.kind==='start'&&(r.prevPeople||[]).includes(name)).forEach(r=>{mm+=mismatches(r).length});
   const sp=salesPerPerson(mk)[name]||null;
   const hrs=hoursOf(name,mk);
   const kud=[];Object.values(kudos).forEach(K=>{if(!K||!K.pub||!K.from)return;if(String(K.from).slice(0,7)!==mk)return;(K.items||[]).forEach(it=>{if((it.names||[]).indexOf(name)>=0)kud.push({label:K.label,t:it.t,ic:it.ic})})});
-  return {fills:mine.length,starts,ends,auds,abandoned,late,fast,lateC,gal,blk,mm,sp,hrs,kud};
+  return {fills:mine.length,starts,ends,auds,abandoned,late,fast,lateC,blk,mm,sp,hrs,kud};
 }
 function empCardHTML(){
   const mk=empMk||todayStr().slice(0,7),y=+mk.slice(0,4),m=+mk.slice(5)-1,mn=new Date(y,m,1).toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
@@ -1797,6 +1870,7 @@ function empCardHTML(){
   if(!name)return h+'<div class="card mut">Brak pracowników. Dodaj ich w Ustawieniach.</div>';
   const S=empStats(name,mk),col=p=>p==null?'#6b7280':p>=100?'var(--ok)':p>=85?'#b77900':'var(--bad)';
   h+='<div class="phead"><b>'+esc(name)+'</b><div class="small">'+esc(mn)+'</div></div>';
+  if(mk===todayStr().slice(0,7))h+=whyHTML(name);
   // checklisty
   h+='<div class="card"><h2>📋 Checklisty</h2>'+
     '<div class="row"><div class="lbl">Wypełnione (przyjęcia / zdania)</div><b>'+S.starts+' / '+S.ends+'</b></div>'+
@@ -1804,9 +1878,9 @@ function empCardHTML(){
     (S.abandoned?'<div class="row"><div class="lbl" style="color:var(--bad)">Nieukończone w czasie</div><b style="color:var(--bad)">'+S.abandoned+'</b></div>':'')+
     (S.late?'<div class="row"><div class="lbl" style="color:#b77900">Zakończone po oknie czasowym</div><b>'+S.late+'</b></div>':'')+'</div>';
   // rzetelność
-  const clean=!(S.fast+S.lateC+S.gal+S.blk+S.mm);
+  const clean=!(S.fast+S.lateC+S.blk+S.mm);
   h+='<div class="card"><h2>🤝 Rzetelność</h2>'+(clean?'<div class="pi okc">✅ Bez uwag kontrolnych – wszystko rzetelnie.</div>':
-    [['⚡ Szybkie odklikiwanie (poniżej 2 s)',S.fast],['📷 Zdjęcia kontrolne po czasie',S.lateC],['🖼️ Próby zdjęć z galerii',S.gal],['🚫 Przeklikiwanie (poniżej progu)',S.blk],['🔴 Niezgodności (OK, a stan zły)',S.mm]].filter(x=>x[1]).map(x=>'<div class="row"><div class="lbl">'+x[0]+'</div><b style="color:var(--bad)">'+x[1]+'</b></div>').join(''))+
+    [['⚡ Szybkie odklikiwanie (poniżej 2 s)',S.fast],['📷 Zdjęcia kontrolne po czasie',S.lateC],['🚫 Przeklikiwanie (poniżej progu)',S.blk],['🔴 Niezgodności (przy zdaniu OK, a następna zmiana znalazła problem)',S.mm]].filter(x=>x[1]).map(x=>'<div class="row"><div class="lbl">'+x[0]+'</div><b style="color:var(--bad)">'+x[1]+'</b></div>').join(''))+
     '<div class="mut small" style="margin-top:6px">Sygnał do weryfikacji na miejscu, nie dowód sam w sobie.</div></div>';
   // sprzedaż
   if(cfg.goals.length){h+='<div class="card"><h2>🎯 Sprzedaż</h2>';
@@ -1818,7 +1892,7 @@ function empCardHTML(){
   // godziny
   if(S.hrs){const o=S.hrs;h+='<div class="card"><h2>⏱️ Godziny z grafiku</h2>'+
     '<div class="row"><div class="lbl">Łącznie</div><b>'+o.h+' h</b></div>'+
-    '<div class="row"><div class="lbl">Zmiany ☀️ dzień / 🌙 noc</div><b>'+o.d+' / '+o.n+'</b></div>'+
+    '<div class="row"><div class="lbl">Zmiany ☀️ dzień / 🌙 noc'+(o.p?' / 🕛 dodatkowe':'')+'</div><b>'+o.d+' / '+o.n+(o.p?' / '+o.p:'')+'</b></div>'+
     '<div class="row"><div class="lbl">Pora nocna</div><b>'+o.night+' h</b></div>'+
     ((o.sun||o.hol)?'<div class="row"><div class="lbl">Niedziele / święta</div><b>'+o.sun+' h / '+o.hol+' h</b></div>':'')+
     (o.u?'<div class="row"><div class="lbl">Urlop</div><b>'+o.u+' dni</b></div>':'')+'</div>';}
@@ -1826,38 +1900,14 @@ function empCardHTML(){
   h+='<div class="card"><h2>🏅 Wyróżnienia</h2>'+(S.kud.length?S.kud.map(k=>'<div class="pi">'+(k.ic||'🏅')+' <b>'+esc(k.t)+'</b> <span class="mut small">· '+esc(k.label)+'</span></div>').join(''):'<div class="mut small">Brak w tym miesiącu.</div>')+'</div>';
   return h+pdfBtn();
 }
-/* przeklikiwanie wg osób: kto i które punkty najczęściej klika <2 s */
-function fastByPerson(mk){
-  const inM=r=>(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7)===mk;
-  const recs=hist.filter(r=>r.kind!=='audit'&&!r.abandoned&&r.filler&&inM(r));
-  const P={};
-  recs.forEach(r=>{const o=P[r.filler]||(P[r.filler]={fills:0,fast:0,pts:{}});o.fills++;const fi=fastItems(r);o.fast+=fi.length;fi.forEach(x=>{const key=(x.icon?x.icon+' ':'')+x.sec+' – '+x.name;o.pts[key]=(o.pts[key]||0)+1})});
-  return Object.keys(P).map(nm=>{const o=P[nm];return{name:nm,fills:o.fills,fast:o.fast,avg:o.fills?o.fast/o.fills:0,pts:Object.entries(o.pts).sort((a,b)=>b[1]-a[1])}}).sort((a,b)=>b.fast-a.fast);
-}
-const fastFlagN=()=>fastByPerson(todayStr().slice(0,7)).filter(x=>x.fast>0).length;
-const fastFlagTxt=n=>n+' '+plural(n,'osoba do sprawdzenia','osoby do sprawdzenia','osób do sprawdzenia');
-function rushMgrHTML(){
-  const mk=rushMk||todayStr().slice(0,7),y=+mk.slice(0,4),m=+mk.slice(5)-1,mn=new Date(y,m,1).toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
-  const R=fastByPerson(mk),flag=R.filter(x=>x.fast>0),clean=R.filter(x=>x.fast===0);
-  let h='<div class="card noprint"><div class="seg"><button class="segb" data-act="rushm" data-v="-1">‹</button><button class="segb on" style="flex:3">'+esc(mn.charAt(0).toUpperCase()+mn.slice(1))+'</button><button class="segb" data-act="rushm" data-v="1">›</button></div></div>';
-  h+='<div class="card"><div class="mut small">Zaznaczenia typu „✓” zrobione w odstępie poniżej 2 s – wg osoby wypełniającej checklistę. Służy do weryfikacji na miejscu i rozmowy, nie jako dowód sam w sobie.</div></div>';
-  if(!flag.length)return h+'<div class="card"><h2>✅ Brak sygnałów</h2><div class="mut small">W tym miesiącu nikt nie klikał punktów zbyt szybko'+(R.length?' ('+R.length+' '+plural(R.length,'osoba wypełniała','osoby wypełniały','osób wypełniało')+' checklisty).':'.')+'</div></div>';
-  const col=n=>n>=10?'var(--bad)':n>=4?'#b77900':'var(--mut)';
-  flag.forEach(x=>{
-    h+='<details class="pacc"><summary><b>'+esc(x.name)+'</b><span class="cnt" style="background:'+col(x.fast)+';color:#fff;margin-left:6px">'+x.fast+'</span><span class="mut small" style="margin-left:6px">w '+x.fills+' '+plural(x.fills,'checkliście','checklistach','checklistach')+' · śr. '+x.avg.toFixed(1)+'/checkl.</span></summary>'+
-      '<div class="mut small" style="margin:4px 0 6px">Najczęściej klikane za szybko:</div>'+
-      x.pts.slice(0,8).map(([name,c])=>'<div class="pi"><b>'+c+'×</b> '+esc(name)+'</div>').join('')+
-      '</details>';
-  });
-  if(clean.length)h+='<div class="card"><div class="mut small">Bez sygnałów w tym miesiącu: '+clean.map(x=>esc(x.name)).join(', ')+'.</div></div>';
-  return h+pdfBtn();
-}
+/* ile osób ma w rankingu choć jedną czerwoną ocenę */
+const fastFlagN=()=>whoCalc(last30()).rows.filter(x=>x.v.some(y=>y&&y.lv===3)).length;
+const fastFlagTxt=n=>n+' '+plural(n,'osoba do rozmowy','osoby do rozmowy','osób do rozmowy');
 function wasteReal(mk){
   const ends=hist.filter(r=>r.kind==='end'&&!r.abandoned&&(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7)===mk);
-  const w={},sold={};ends.forEach(r=>{for(const id in r.waste||{})w[id]=(w[id]||0)+(+r.waste[id]||0);for(const id in r.sales||{})sold[id]=(sold[id]||0)+(+r.sales[id]||0)});
-  const rows=(cfg.waste||[]).map(it=>{const n=w[it.id]||0,sl=it.goal?(sold[it.goal]||0):null,pct=(it.goal&&(sl+n))?Math.round(n/(sl+n)*100):null;return{id:it.id,name:it.name||'(bez nazwy)',n,sold:sl,pct}});
-  const total=rows.reduce((a,x)=>a+x.n,0);
-  return{rows,total,n:ends.length};
+  const w={};ends.forEach(r=>{for(const id in r.waste||{})w[id]=(w[id]||0)+(+r.waste[id]||0)});
+  const rows=(cfg.waste||[]).map(it=>({name:it.name||'(bez nazwy)',n:w[it.id]||0}));
+  return{rows,total:rows.reduce((a,x)=>a+x.n,0),n:ends.length};
 }
 function wasteMgrHTML(){
   const mk=wasteMk||todayStr().slice(0,7),R=wasteReal(mk),y=+mk.slice(0,4),m=+mk.slice(5)-1,mn=new Date(y,m,1).toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
@@ -1865,9 +1915,10 @@ function wasteMgrHTML(){
   if(!(cfg.waste||[]).length)return h+'<div class="card mut">Brak produktów strat. Dodaj je w Ustawienia → 🗑️ Straty gastro.</div>';
   h+='<div class="card"><div class="mut small">Zsumowane straty ze wszystkich zdań zmiany w miesiącu. Raporty zdania zmiany: '+R.n+'.</div></div>';
   h+='<div class="card"><h2>🗑️ Straty razem<span class="cnt">'+R.total+' szt.</span></h2>'+
-    '<div class="scroll"><table class="tbl"><tr><th>Produkt</th><th>Straty</th><th>Wyłożono</th><th>% strat</th></tr>'+
-    R.rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td><b>'+x.n+'</b></td><td>'+(x.sold!=null?x.sold+x.n:'–')+'</td><td'+(x.pct!=null&&x.pct>=20?' style="color:var(--bad);font-weight:800"':'')+'>'+(x.pct==null?'–':x.pct+'%')+'</td></tr>').join('')+
-    '</table></div><div class="mut small" style="margin-top:8px">„Wyłożono” = sprzedane + stracone (dla produktów powiązanych z celem sprzedaży). „% strat” = ile z wyłożonych poszło w straty.</div></div>';
+    '<div class="scroll"><table class="tbl"><tr><th>Produkt</th><th>Razem</th><th>Na zmianę</th></tr>'+
+    R.rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td><b>'+x.n+'</b></td><td>'+(R.n?f1(x.n/R.n):'–')+'</td></tr>').join('')+
+    '</table></div></div>';
+  h+=wastePplHTML(hist.filter(r=>r.kind==='end'&&!r.abandoned&&(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7)===mk));
   return h+pdfBtn();
 }
 
@@ -1997,7 +2048,7 @@ function annEditHTML(a){
 function annNew(){const a={id:'a'+uid(),title:'',body:'',prize:'',from:'',to:'',pub:false,at:Date.now()};cfg.announcements=annList().concat([a]);LS.set('pz_cfg',cfg);annSel=a.id;}
 
 let salesMk=null;
-function shiftEnded(ds,sh,now){const e=new Date(ds+'T'+(sh==='D'?'19':'07')+':00');if(sh==='N')e.setDate(e.getDate()+1);return now>=e.getTime()}
+function shiftEnded(ds,sh,now){const e=new Date(ds+'T12:00');e.setHours(SH0()+(sh==='D'?12:0),0,0,0);if(sh==='N')e.setDate(e.getDate()+1);return now>=e.getTime()}
 function salesReal(mk){
   const now=Date.now(),dm=daysInMk(mk),sp=goalSplit(),out=[];
   const ends=hist.filter(r=>r.kind==='end'&&!r.abandoned&&(r.shiftKey?keyDate(r.shiftKey):dstr(new Date(r.done))).slice(0,7)===mk);
@@ -2055,21 +2106,21 @@ function holidays(y){if(_hol[y])return _hol[y];const H={},f=(md,n)=>H[y+'-'+md]=
   const e=easter(y);H[e]='Wielkanoc';H[addDays(e,1)]='Poniedziałek Wielkanocny';H[addDays(e,49)]='Zielone Świątki';H[addDays(e,60)]='Boże Ciało';return _hol[y]=H}
 const isHol=ds=>!!holidays(+ds.slice(0,4))[ds],isSun=ds=>new Date(ds+'T12:00').getDay()===0;
 /* godziny niedzielne/świąteczne liczone wg doby 6:00–6:00 (art. 151^10 KP) */
-/* faktyczna długość nocki 19:00–7:00 (zmiana czasu: marzec 11 h, październik 13 h) */
-function nightLen(ds){const a=new Date(ds+'T19:00:00'),b=new Date(addDays(ds,1)+'T07:00:00');return Math.round((b-a)/36e5)}
+/* faktyczna długość nocki, np. 19:00–7:00 (zmiana czasu: marzec 11 h, październik 13 h) */
+function nightLen(ds){const a=new Date(ds+'T12:00:00'),b=new Date(addDays(ds,1)+'T12:00:00');a.setHours(SH0()+12,0,0,0);b.setHours(SH0(),0,0,0);return Math.round((b-a)/36e5)}
 function specHours(ds,code,dst){dst=dst||0;const t=d=>isSun(d)||isHol(d);let sun=0,hol=0;const add=(d,h)=>{if(isHol(d))hol+=h;else if(isSun(d))sun+=h};
-  if(code==='D')add(ds,12);
-  if(code==='N'){add(ds,11+dst);add(addDays(ds,1),1)}
+  if(code==='D')add(ds,12);if(isP(code))add(ds,pLen(code));
+  if(code==='N'){const k=SH0()-6;add(ds,12-k+dst);if(k)add(addDays(ds,1),k)}
   return{sun,hol}}
 function wymiar(k){const y=+k.slice(0,4),m=+k.slice(5,7),n=new Date(y,m,0).getDate();let h=0;
   for(let d=1;d<=n;d++){const ds=k+'-'+String(d).padStart(2,'0'),wd=new Date(ds+'T12:00').getDay();if(wd>=1&&wd<=5)h+=8;if(isHol(ds)&&wd!==0)h-=8}return h}
 function hoursOf(name,k){
-  const g=graf[k];if(!g||!g.rows[name])return null;const r=g.rows[name],o={d:0,n:0,u:0,night:0,sun:0,hol:0,holDays:[]};
+  const g=graf[k];if(!g||!g.rows[name])return null;const r=g.rows[name],o={d:0,n:0,p:0,ph:0,pn:0,u:0,night:0,sun:0,hol:0,holDays:[]};
   Object.keys(r).forEach(d=>{const c=r[d],ds=k+'-'+String(d).padStart(2,'0');
     let dst=0;
-    if(c==='D')o.d++;else if(c==='N'){o.n++;dst=nightLen(ds)-12;o.night+=8+dst;o.dstAdj=(o.dstAdj||0)+dst;if(dst)(o.dstDays=o.dstDays||[]).push(fmtD(ds).slice(0,5))}else if(c==='U'){o.u++;return}else return;
+    if(c==='D')o.d++;else if(isP(c)){const[a,b]=pH(c),q=Math.max(0,Math.min(b,30)-Math.max(a,22));o.p++;o.ph+=b-a;o.pn+=q;o.night+=q}else if(c==='N'){o.n++;dst=nightLen(ds)-12;o.night+=8+dst;o.dstAdj=(o.dstAdj||0)+dst;if(dst)(o.dstDays=o.dstDays||[]).push(fmtD(ds).slice(0,5))}else if(c==='U'){o.u++;return}else return;
     const sp=specHours(ds,c,dst);o.sun+=sp.sun;o.hol+=sp.hol;if(sp.hol)o.holDays.push(fmtD(ds).slice(0,5))});
-  o.h=(o.d+o.n)*12+(o.dstAdj||0);o.wym=wymiar(k);return o;
+  o.h=(o.d+o.n)*12+o.ph+(o.dstAdj||0);o.wym=wymiar(k);return o;
 }
 let hrView=null;
 function hrMonths(mgr){return Object.keys(graf).filter(k=>mgr||graf[k].pub).sort()}
@@ -2081,9 +2132,9 @@ function myHoursHTML(){
   const k=hrPick(ks),o=hoursOf(me,k);
   const row=(l,v,b)=>'<div class="row"><div class="lbl">'+l+'</div><div style="font-weight:'+(b?800:600)+';font-size:'+(b?20:16)+'px">'+v+'</div></div>';
   return '<div class="card">'+hrNav(ks,k)+'</div><div class="card"><h2>⏱️ '+esc(me)+'</h2>'+
-    row('☀️ Zmiany dzienne',o.d+' × 12 h = '+o.d*12+' h')+row('🌙 Zmiany nocne',o.n+' × 12 h = '+o.n*12+' h'+(o.dstAdj?'<br><span class="mut small">zmiana czasu '+o.dstDays.join(', ')+': '+(o.dstAdj>0?'+':'')+o.dstAdj+' h</span>':''))+row('Razem',o.d+o.n+' zmian · '+o.h+' h',1)+'</div>'+
+    row('☀️ Zmiany dzienne',o.d+' × 12 h = '+o.d*12+' h')+row('🌙 Zmiany nocne',o.n+' × 12 h = '+o.n*12+' h'+(o.dstAdj?'<br><span class="mut small">zmiana czasu '+o.dstDays.join(', ')+': '+(o.dstAdj>0?'+':'')+o.dstAdj+' h</span>':''))+(o.p?row('🕛 Zmiany dodatkowe',o.p+' = '+o.ph+' h'):'')+row('Razem',o.d+o.n+o.p+' zmian · '+o.h+' h',1)+'</div>'+
     '<div class="card"><h2>📋 W tym</h2>'+row('🌙 Godziny w porze nocnej',o.night+' h')+row('📅 Godziny w niedziele',o.sun+' h')+row('🎄 Godziny w święta',o.hol+' h'+(o.holDays.length?'<br><span class="mut small">'+o.holDays.join(', ')+'</span>':''))+row('🏖️ Urlop',o.u+' '+plural(o.u,'dzień','dni','dni'))+row('Wymiar pełnego etatu w miesiącu',o.wym+' h')+'</div>'+
-    '<div class="mut small" style="padding:0 6px">Wyliczone z opublikowanego grafiku (po zamianach). Pora nocna: 8 h na każdej nocce. Niedziela i święto liczone od 6:00 do 6:00 następnego dnia. Ostateczne rozliczenie robi kierownik.</div>';
+    '<div class="mut small" style="padding:0 6px">Wyliczone z opublikowanego grafiku (po zamianach). Pora nocna: 8 h na każdej nocce'+(o.pn?', na zmianach dodatkowych od 22:00':'')+'. Niedziela i święto liczone od 6:00 do 6:00 następnego dnia. Ostateczne rozliczenie robi kierownik.</div>';
 }
 /* ===== moje wyróżnienia ===== */
 function myKudos(){return Object.values(kudos).filter(r=>r&&r.pub&&r.items).flatMap(r=>r.items.filter(x=>x.names.includes(me)).map(x=>({r,x}))).sort((a,b)=>b.r.from.localeCompare(a.r.from))}
@@ -2096,7 +2147,7 @@ function myKudosHTML(){
     '<div class="card"><h2>📜 Historia</h2>'+L.map(({r,x})=>'<div class="pi">'+x.ic+' '+esc(x.t)+'<br><span class="mut small">'+esc(r.kind==='w'?r.label:'Miesiąc – '+r.label)+(x.v?' · '+esc(x.v):'')+'</span></div>').join('')+'</div>';
 }
 /* ===== ściągawka stacji ===== */
-const GUIDE_TPL="# ⭐ Super MOYA – program lojalnościowy\nAplikacja dla klientów indywidualnych (Google Play, App Store, AppGallery). Punkty za tankowanie, ładowanie aut elektrycznych, zakupy w sklepie i Caffe MOYA – wymiana na rabaty paliwowe i nagrody.\n\n✅ Klient SAM skanuje swoją kartę wirtualną z aplikacji na SWOIM telefonie.\n❌ Nie skanujemy aplikacji z innego telefonu (np. swojego prywatnego).\n❌ Punkty nie należą się za numer karty podany ustnie ani za zdjęcie / wydruk karty.\n👤 Punkty tylko dla osoby, która sama robi zakupy. Uczestnik musi być pełnoletni, może mieć tylko jedno konto.\n🎁 Nagrody i rabaty wymienia się tylko przez aplikację (nie przez numer telefonu). Nie działają na MOYA express ani stacjach automatycznych.\n🚛 Przy płatności kartą flotową lub aplikacją MOYA Firma nie można wykorzystać punktów na rabat.\n🧾 Klient zapomniał zeskanować? Punktów nie dopisujemy przy kasie – klient składa reklamację pisemnie z paragonem na kontakt@moyastacja.pl (rozpatrzenie do 14 dni).\n📅 Punkty są ważne do 31 marca roku następnego po roku ich zdobycia.\n💡 Klient bez aplikacji? Zaproponuj pobranie Super MOYA – rejestracja trwa chwilę.\n\n# 🚛 MOYA firma – klienci flotowi\nProgram dla firm: karta flotowa MOYA Firma (plastikowa) albo karta wirtualna w aplikacji MOYA Firma – kierowca nie musi mieć wtedy karty przy sobie.\n\n💳 Rodzaje kart: na pojazd, na osobę, na osobę i pojazd, na firmę – na karcie jest numer, skrót nazwy firmy, typ karty i data ważności.\n📱 Płatność aplikacją MOYA Firma: kierowca autoryzuje transakcję 6-cyfrowym kodem czasowym z aplikacji; może też zeskanować kod QR stanowiska / dystrybutora.\n🧾 Firmy flotowe dostają zbiorcze faktury i raporty od operatora programu.\n⭐ Punkty Super MOYA przy karcie flotowej trafiają do osoby, która korzysta z karty – ale rabatu z punktów przy płatności flotowej wykorzystać nie można.\n❗ Problem z tankowaniem na kartę MOYA Firma (odrzucona karta, limit, kod): nie obchodź systemu – zadzwoń do Biura Obsługi Klienta Flotowego:\n📞 Infolinia flotowa: +48 22 496 00 60 (codziennie 7:00–20:00)\n📞 Po godzinach infolinii: HELPDESK Anwim +48 22 372 82 82\nAdres: Anwim S.A., ul. Stańczyka 3, 01-237 Warszawa (korespondencja: ul. Daimlera 2, 02-460 Warszawa)\n\n# 🖥️ HELPDESK Anwim – SoftGuard i transakcje awaryjne\nPytania o system SoftGuard, problemy techniczne oraz transakcje awaryjne na WSZYSTKIE karty paliwowe (w tym MOYA Firma):\n📞 HELPDESK Anwim S.A.: +48 22 372 82 82\n\n# 💳 Karty paliwowe flot obcych – transakcje awaryjne\n(PL = po polsku, EN = po angielsku)\nUTA – PL: 00 800 882 773 77\nDKV – PL: 61 831 9919\nIQ – PL: 00 491 7610 111 475 · EN: 00 43 732 279 270\nEUROWAG – PL: 22 223 02 00 · EN: 00 420 233 555 111\nDiesel24 – PL: 536 419 144 · EN: +43 463 428 345 lub +38 169 372 20 77\nCRT – PL: 575 068 997\nE100 – PL: 669 300 100\nAMIC – PL: 532 206 901\nTFC by MOYA – pn–pt 8:00–16:00: 22 437 80 42 lub 22 437 80 46\nTFC by MOYA – po 16:00 i w dni wolne: 22 496 00 60\nHOYER – EN: 0049-4262 79 9199\nOLEREX – EN/DE, pn–pt 8:00–17:00: 00372-6 100 100\nOLEREX – poza godzinami biura: 00372-5660 9471\nFUNN – EN: +370 656 799 96\n\n# ☕ Caffe MOYA\nKawa z ekspresu samoobsługowego, hot dogi, zapiekanki i inne przekąski. Zakupy w Caffe MOYA też nalicza Super MOYA.\n\n🌡️ Normy temperatur (takie jak w audycie):\n• Mleko w lodówce przy ekspresie: 2–5 °C\n• Rolki do hot dogów (pirometr): 75–85 °C\n• Opiekacz: 200–250 °C\n• Urządzenie chłodnicze HD: 0–6 °C\n• Witryna chłodnicza: 0–6 °C\n• Chłodnia: 0–8 °C\n• Mroźnia: od -21 do -15 °C\n\n🧼 Na bieżąco: czysty ekspres i strefa kawowa, uzupełnione kubki, wieczka, mieszadełka, cukier; produkty w terminie, zasada FIFO.\n💬 Sprzedaż aktywna: do tankowania zaproponuj kawę, do kawy – hot doga albo coś słodkiego.\n(Receptury, czasy podgrzewania i czyszczenie ekspresu – wg instrukcji Caffe MOYA na stanowisku: uzupełnij)\n\n# 🔧 Awarie\n(dystrybutor, kasa, terminal, ekspres – co zrobić i gdzie zgłosić: uzupełnij)\nZawsze: zgłoś + wpisz numer zgłoszenia przy zdaniu zmiany w „Awarie i zgłoszenia”.\n\n# 📞 Ważne telefony\nKierownik: \nZastępczyni – Monika: \nHELPDESK Anwim (SoftGuard, awarie systemu, transakcje awaryjne): +48 22 372 82 82\nInfolinia flotowa MOYA Firma (7:00–20:00): +48 22 496 00 60\nSerwis dystrybutorów: \nSerwis ekspresu: \nPogotowie / Straż / Policja: 112\n\n# ℹ️ Kto widzi checklisty\nRaporty z checklist widzi kierownik stacji.\nTreść checklist – zgłoszone problemy, odczyty temperatur, sprawy do załatwienia, awarie i sprzedaż – widzi też zastępczyni kierownika: Monika. Pomaga to szybciej załatwiać zgłoszone sprawy, także gdy kierownika nie ma.\nKażde zgłoszenie pomaga szybciej coś naprawić albo uzupełnić. Dziękujemy, że zgłaszacie 🙂";
+const GUIDE_TPL="# ⭐ Super MOYA – program lojalnościowy\nAplikacja dla klientów indywidualnych (Google Play, App Store, AppGallery). Punkty za tankowanie, ładowanie aut elektrycznych, zakupy w sklepie i Caffe MOYA – wymiana na rabaty paliwowe i nagrody.\n\n✅ Klient SAM skanuje swoją kartę wirtualną z aplikacji na SWOIM telefonie.\n❌ Nie skanujemy aplikacji z innego telefonu (np. swojego prywatnego).\n❌ Punkty nie należą się za numer karty podany ustnie ani za zdjęcie / wydruk karty.\n👤 Punkty tylko dla osoby, która sama robi zakupy. Uczestnik musi być pełnoletni, może mieć tylko jedno konto.\n🎁 Nagrody i rabaty wymienia się tylko przez aplikację (nie przez numer telefonu). Nie działają na MOYA express ani stacjach automatycznych.\n🚛 Przy płatności kartą flotową lub aplikacją MOYA Firma nie można wykorzystać punktów na rabat.\n🧾 Klient zapomniał zeskanować? Punktów nie dopisujemy przy kasie – klient składa reklamację pisemnie z paragonem na kontakt@moyastacja.pl (rozpatrzenie do 14 dni).\n📅 Punkty są ważne do 31 marca roku następnego po roku ich zdobycia.\n💡 Klient bez aplikacji? Zaproponuj pobranie Super MOYA – rejestracja trwa chwilę.\n\n# 🚛 MOYA firma – klienci flotowi\nProgram dla firm: karta flotowa MOYA Firma (plastikowa) albo karta wirtualna w aplikacji MOYA Firma – kierowca nie musi mieć wtedy karty przy sobie.\n\n💳 Rodzaje kart: na pojazd, na osobę, na osobę i pojazd, na firmę – na karcie jest numer, skrót nazwy firmy, typ karty i data ważności.\n📱 Płatność aplikacją MOYA Firma: kierowca autoryzuje transakcję 6-cyfrowym kodem czasowym z aplikacji; może też zeskanować kod QR stanowiska / dystrybutora.\n🧾 Firmy flotowe dostają zbiorcze faktury i raporty od operatora programu.\n⭐ Punkty Super MOYA przy karcie flotowej trafiają do osoby, która korzysta z karty – ale rabatu z punktów przy płatności flotowej wykorzystać nie można.\n❗ Problem z tankowaniem na kartę MOYA Firma (odrzucona karta, limit, kod): nie obchodź systemu – zadzwoń do Biura Obsługi Klienta Flotowego:\n📞 Infolinia flotowa: +48 22 496 00 60 (codziennie 7:00–20:00)\n📞 Po godzinach infolinii: HELPDESK Anwim +48 22 372 82 82\nAdres: Anwim S.A., ul. Stańczyka 3, 01-237 Warszawa (korespondencja: ul. Daimlera 2, 02-460 Warszawa)\n\n# 🖥️ HELPDESK Anwim – SoftGuard i transakcje awaryjne\nPytania o system SoftGuard, problemy techniczne oraz transakcje awaryjne na WSZYSTKIE karty paliwowe (w tym MOYA Firma):\n📞 HELPDESK Anwim S.A.: +48 22 372 82 82\n\n# 💳 Karty paliwowe flot obcych – transakcje awaryjne\n(PL = po polsku, EN = po angielsku)\nUTA – PL: 00 800 882 773 77\nDKV – PL: 61 831 9919\nIQ – PL: 00 491 7610 111 475 · EN: 00 43 732 279 270\nEUROWAG – PL: 22 223 02 00 · EN: 00 420 233 555 111\nDiesel24 – PL: 536 419 144 · EN: +43 463 428 345 lub +38 169 372 20 77\nCRT – PL: 575 068 997\nE100 – PL: 669 300 100\nAMIC – PL: 532 206 901\nTFC by MOYA – pn–pt 8:00–16:00: 22 437 80 42 lub 22 437 80 46\nTFC by MOYA – po 16:00 i w dni wolne: 22 496 00 60\nHOYER – EN: 0049-4262 79 9199\nOLEREX – EN/DE, pn–pt 8:00–17:00: 00372-6 100 100\nOLEREX – poza godzinami biura: 00372-5660 9471\nFUNN – EN: +370 656 799 96\n\n# ☕ Caffe MOYA\nKawa z ekspresu samoobsługowego, hot dogi, zapiekanki i inne przekąski. Zakupy w Caffe MOYA też nalicza Super MOYA.\n\n🌡️ Normy temperatur (takie jak w audycie):\n• Mleko w lodówce przy ekspresie: 2–5 °C\n• Rolki do hot dogów (pirometr): 75–85 °C\n• Opiekacz: 200–250 °C\n• Urządzenie chłodnicze HD: 0–6 °C\n• Witryna chłodnicza: 0–6 °C\n• Chłodnia: 0–8 °C\n• Mroźnia: od -21 do -15 °C\n\n🧼 Na bieżąco: czysty ekspres i strefa kawowa, uzupełnione kubki, wieczka, mieszadełka, cukier; produkty w terminie, zasada FIFO.\n💬 Sprzedaż aktywna: do tankowania zaproponuj kawę, do kawy – hot doga albo coś słodkiego.\n(Receptury, czasy podgrzewania i czyszczenie ekspresu – wg instrukcji Caffe MOYA na stanowisku: uzupełnij)\n\n# 🔧 Awarie\n(dystrybutor, kasa, terminal, ekspres – co zrobić i gdzie zgłosić: uzupełnij)\nZawsze: zgłoś + wpisz numer zgłoszenia przy zdaniu zmiany w „Awarie i zgłoszenia”.\n\n# 📞 Ważne telefony\nKierownik: \nZastępca: \nHELPDESK Anwim (SoftGuard, awarie systemu, transakcje awaryjne): +48 22 372 82 82\nInfolinia flotowa MOYA Firma (7:00–20:00): +48 22 496 00 60\nSerwis dystrybutorów: \nSerwis ekspresu: \nPogotowie / Straż / Policja: 112\n\n# ℹ️ Kto widzi checklisty\nRaporty z checklist widzi kierownik stacji.\nTreść checklist – zgłoszone problemy, odczyty temperatur, sprawy do załatwienia, awarie i sprzedaż – widzi też zastępca kierownika. Pomaga to szybciej załatwiać zgłoszone sprawy, także gdy kierownika nie ma.\nKażde zgłoszenie pomaga szybciej coś naprawić albo uzupełnić. Dziękujemy, że zgłaszacie 🙂";
 function linkify(t){return esc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/(\+?\d[\d\s-]{7,}\d)/g,m=>'<a href="tel:'+m.replace(/[\s-]/g,'')+'">'+m+'</a>')}
 function guideSections(){const out=[];let cur=null;if(!String(cfg.guide||'').trim())return out;String(cfg.guide||'').replace(/\r/g,'').split('\n').forEach(l=>{if(/^#\s*/.test(l)&&l.replace(/^#\s*/,'').trim()){cur={t:l.replace(/^#\s*/,'').trim(),b:[]};out.push(cur)}else{if(!cur){cur={t:'Informacje',b:[]};out.push(cur)}cur.b.push(l)}});return out.filter(x=>x.b.join('').trim())}
 function guideHTML(){
@@ -2112,7 +2163,7 @@ function introPages(){
   const dep=cfg.depName?' (<b>'+esc(cfg.depName)+'</b>)':'';
   const work=[
     ['👋','Witaj w zespole!','To jest aplikacja naszej stacji na <b>telefonie służbowym</b>. Pomaga przekazać zmianę tak, żeby nic nie umknęło – i żeby każdy wiedział, co zastaje.<br><br>Zajmie Ci to 2 minuty. Przesuwaj przyciskiem <b>Dalej</b>.'],
-    ['▶','Przyjęcie i zdanie zmiany','<b>Przyjęcie</b>: 7–8 i 19–20 · <b>Zdanie</b>: 6–7 i 18–19.<br><br>Aplikacja sama podpowiada, <b>kto z Was dwojga</b> wypełnia listę – tak, żeby wszyscy robili to po równo.<br><br>Idziesz punkt po punkcie: <b>✓</b> gdy wszystko w porządku, <b>!</b> gdy coś nie gra (z krótkim opisem). Po każdym punkcie aplikacja przewija do następnego.'],
+    ['▶','Przyjęcie i zdanie zmiany','<b>Przyjęcie</b>: '+winS('start').join(' i ')+' · <b>Zdanie</b>: '+winS('end').join(' i ')+'.<br><br>Aplikacja sama podpowiada, <b>kto z Was dwojga</b> wypełnia listę – tak, żeby wszyscy robili to po równo.<br><br>Idziesz punkt po punkcie: <b>✓</b> gdy wszystko w porządku, <b>!</b> gdy coś nie gra (z krótkim opisem). Po każdym punkcie aplikacja przewija do następnego.'],
     ['⚠️','Coś nie gra? Zgłoś','Jeśli zastajesz problem – naciśnij <b>!</b> przy punkcie i napisz, co widzisz. Dzięki temu wiadomo, w jakim stanie przejęłaś/przejąłeś zmianę, a sprawa szybciej trafia do naprawy.<br><br>Przy niektórych punktach aplikacja poprosi o <b>zdjęcie</b> – zrób je aparatem na miejscu.'],
     ['📌','Polecenia, terminy, ściągawka','<b>📌 Polecenia na zmianę</b> – dodatkowe zadania od kierownika lub zastępczyni. Potwierdzasz je przy zdaniu zmiany.<br><br><b>🏷️ Krótkie terminy</b> – zgłaszasz produkty z kończącą się datą.<br><br><b>📖 Ściągawka</b> – Super MOYA, karty flotowe, HELPDESK i ważne telefony. Numery można kliknąć.'],
     ['ℹ️','Kto co widzi','Raporty z checklist widzi <b>kierownik</b>. Treść list (zgłoszenia, odczyty, sprzedaż) widzi też <b>zastępczyni kierownika</b>'+dep+'.<br><br>Na swoim prywatnym telefonie możesz mieć grafik, swoje godziny i zamiany – poproś kierownika o link.<br><br><b>Powodzenia na pierwszej zmianie! 🙂</b>']
@@ -2154,8 +2205,8 @@ function kudCalc(P){
   const L={};rs.filter(r=>r.kind!=='audit'&&r.filler).forEach(r=>{const o=L[r.filler]||(L[r.filler]={n:0,bad:0});o.n++;if(repIssues(r).length)o.bad++});
   const clean=Object.entries(L).filter(([n,o])=>!o.bad&&o.n>=(W?2:6)).sort((a,b)=>b[1].n-a[1].n).map(([n])=>n);
   if(clean.length)out.push({c:'clean',ic:'✅',t:'Wzorowe przekazanie zmiany',names:clean,v:'wszystkie listy bez uwag'});
-  // najbardziej rzetelne checklisty – bez sygnałów kontrolnych (szybkie klikanie, zdjęcia po czasie / z galerii)
-  const D={};rs.filter(r=>r.kind!=='audit'&&r.filler).forEach(r=>{const o=D[r.filler]||(D[r.filler]={n:0,bad:0});o.n++;o.bad+=fastItems(r).length+lateCount(r)+(r.oldPhotos||0)+(r.galBlocked||0)+(r.blocked||0)});
+  // najbardziej rzetelne checklisty – bez sygnałów kontrolnych (szybkie klikanie, zdjęcia po czasie)
+  const D={};rs.filter(r=>r.kind!=='audit'&&r.filler).forEach(r=>{const o=D[r.filler]||(D[r.filler]={n:0,bad:0});o.n++;o.bad+=fastItems(r).length+lateCount(r)+(r.blocked||0)});
   const dili=Object.entries(D).filter(([n,o])=>o.bad===0&&o.n>=(W?3:8)).sort((a,b)=>b[1].n-a[1].n).map(([n])=>n);
   if(dili.length)out.push({c:'dili',ic:'🤝',t:'Najbardziej rzetelne checklisty',names:dili,v:'bez pośpiechu, zdjęcia na czas'});
   // krótkie terminy
@@ -2212,7 +2263,7 @@ function alertsList(){
   /* audyt Caffe MOYA nie wykonany */
   if(cfg.auditOn!==false){const ref=nightDate()||todayStr();
     [0,7].forEach(back=>{const wk=weekKey(addDays(ref,-back)),a=audits[wk];
-      if(a&&a.night<ref&&!auditDoneFor(a.night)&&!isAck('aud:'+wk))A.push({p:1,ic:'🔍',title:'Nie wykonano audytu Caffe MOYA',lines:['Wylosowana noc: '+fmtD(a.night)+((crewOf(a.night,'N',false)||[]).length?' · '+crewOf(a.night,'N',false).join(', '):'')],act:'auditmgr',ack:'aud:'+wk,at:new Date(a.night+'T19:00').getTime()})})}
+      if(a&&a.night<ref&&!auditDoneFor(a.night)&&!isAck('aud:'+wk))A.push({p:1,ic:'🔍',title:'Nie wykonano audytu Caffe MOYA',lines:['Wylosowana noc: '+fmtD(a.night)+((crewOf(a.night,'N',false)||[]).length?' · '+crewOf(a.night,'N',false).join(', '):'')],act:'auditmgr',ack:'aud:'+wk,at:new Date(a.night+'T12:00').getTime()+(SH0()*36e5)})})}
   /* krótkie terminy */
   const od=exps.filter(e=>!e.done&&e.date<todayStr());
   if(od.length)A.push({p:1,ic:'📅',title:'Przeterminowane – nie potwierdzono zdjęcia z półki',lines:od.slice(0,4).map(e=>e.name+' ×'+e.qty+' ('+fmtD(e.date)+')').concat(od.length>4?['… i '+(od.length-4)+' więcej']:[]),act:'expmgr',at:now});
@@ -2267,7 +2318,7 @@ function panelHTML(){
   const wk=hist.filter(r=>Date.now()-r.done<7*864e5);
   const sn=soonExps().length,dn=dueExps().length,nsw=swaps.filter(x=>x.bOk!==false&&!x.mgr).length;
   const hr=new Date().getHours();
-  return '<div class="phead"><b>'+(hr>=18||hr<5?'Dobry wieczór':'Dzień dobry')+', Pawle</b><div class="small">Ostatnie 7 dni: '+wk.length+' '+plural(wk.length,'checklista','checklisty','checklist')+'</div><div class="pi small" id="syncst">'+syncLine()+'</div></div>'+
+  return '<div class="phead"><b>'+(hr>=18||hr<5?'Dobry wieczór':'Dzień dobry')+(cfg.mgrHi?', '+esc(cfg.mgrHi):'')+'</b><div class="small">Ostatnie 7 dni: '+wk.length+' '+plural(wk.length,'checklista','checklisty','checklist')+'</div><div class="pi small" id="syncst">'+syncLine()+'</div></div>'+
     alertsHTML()+
     '<div class="tg cp" style="margin-top:14px">'+
       tileHTML('hist','📚','c1','Raporty','')+
@@ -2300,7 +2351,7 @@ function setHTML(){
   let h='<button class="setback" data-act="setsec" data-v="">‹ Wszystkie ustawienia</button>';
   if(S==='extras')h+=funCard+drawCard;
   if(S==='station'){
-  h+='<div class="card"><h2>🏪 Stacja</h2><label class="fld">Nazwa / numer stacji (w raporcie i na zdjęciach)<input data-cfg="station" value="'+esc(c.station)+'" placeholder="np. MOYA Kalisz"></label>'+
+  h+='<div class="card"><h2>🏪 Stacja</h2><label class="fld">Nazwa / numer stacji (w raporcie i na zdjęciach)<input data-cfg="station" value="'+esc(c.station)+'" placeholder="np. MOYA Kalisz"></label><label class="fld">Jak mam się do Ciebie zwracać w Panelu? (nieobowiązkowe)<input data-cfg="mgrHi" maxlength="24" value="'+esc(c.mgrHi||'')+'" placeholder="np. Pawle, Aniu"></label><label class="fld">Godziny zmian<select data-cfg="sh0">'+[6,7,8].map(x=>'<option value="'+x+'"'+((+c.sh0||7)===x?' selected':'')+'>☀️ '+x+'–'+(x+12)+' · 🌙 '+(x+12)+'–'+x+'</option>').join('')+'</select></label>'+
     '<label class="fld">PIN kierownika (blokuje ustawienia i ranking)<input data-cfg="managerPin" type="password" inputmode="numeric" maxlength="6" value="'+esc(c.managerPin)+'" placeholder="4–6 cyfr"></label>'+
     (c.managerPin?'':'<div class="small" style="color:var(--bad);margin-top:6px">Ustaw PIN – bez niego każdy może zmienić ustawienia.</div>')+'</div>';
   }
@@ -2325,7 +2376,7 @@ function setHTML(){
     '<label class="fld">Losowe zdjęcia kontrolne na checklistę<input data-cfg="randomPhotos" inputmode="numeric" value="'+esc(c.randomPhotos)+'"></label>'+
     '<label class="fld">Limit czasu na zdjęcie kontrolne (sekundy)<input data-cfg="photoLimit" inputmode="numeric" value="'+esc(c.photoLimit)+'"></label>'+
     '<label class="fld">Próg przeklikiwania – zaznaczenia szybsze niż (sekundy, 0 = wyłączone)<input data-cfg="tapGap" inputmode="numeric" value="'+esc(c.tapGap)+'"></label>'+
-    '<div class="mut small" style="margin-top:6px">Kontrola jest cicha – pracownik nie widzi ostrzeżeń ani liczników. Losowe punkty są tajne: prośba o zdjęcie pojawia się po kliknięciu ✓, a czas do zdjęcia trafia tylko do Twojego raportu. Szybkie zaznaczanie i zdjęcia z galerii są tylko liczone.</div></div>';
+    '<div class="mut small" style="margin-top:6px">Kontrola jest cicha – pracownik nie widzi ostrzeżeń ani liczników. Losowe punkty są tajne: prośba o zdjęcie pojawia się po kliknięciu ✓, a czas do zdjęcia trafia tylko do Twojego raportu. Szybkie zaznaczanie jest tylko liczone, a zdjęcia z galerii aplikacja po prostu odrzuca.</div></div>';
   }
   if(S==='exp'){
   h+='<div class="card"><h2>📅 Krótkie terminy</h2><label class="fld">Przypomnienie w raporcie – ile dni przed końcem terminu<input data-cfg="expWarn" inputmode="numeric" value="'+esc(c.expWarn==null?10:c.expWarn)+'"></label>'+
@@ -2345,8 +2396,8 @@ function setHTML(){
   }
   if(S==='waste'){
   if(!c.waste)c.waste=[];
-  h+='<div class="card"><h2>🗑️ Straty gastro</h2><div class="mut small">Wpisywane przy zdaniu zmiany. Powiązanie z produktem celu pokaże % strat w podsumowaniu.</div>'+
-    c.waste.map((w,i)=>'<div class="ed"><input data-wst="'+i+'" data-f="name" value="'+esc(w.name)+'" placeholder="Produkt"><select data-wst="'+i+'" data-f="goal" style="width:130px;flex:none"><option value="">bez powiązania</option>'+c.goals.map(g=>'<option value="'+g.id+'"'+(w.goal===g.id?' selected':'')+'>'+esc(g.name)+'</option>').join('')+'</select><button class="xb" data-act="cdelwaste" data-i="'+i+'" aria-label="Usuń">✕</button></div>').join('')+
+  h+='<div class="card"><h2>🗑️ Straty gastro</h2><div class="mut small">Wpisywane przy zdaniu zmiany. <b>Licz przy osobach</b> = produkt wchodzi do zestawień „Gdzie kto ma problem” i „Straty wg osób”.</div>'+
+    c.waste.map((w,i)=>'<div class="ed"><input data-wst="'+i+'" data-f="name" value="'+esc(w.name)+'" placeholder="Produkt"><button class="xb" data-act="cdelwaste" data-i="'+i+'" aria-label="Usuń">✕</button></div><label class="chk small" style="margin:4px 0 12px"><input type="checkbox" data-wst="'+i+'" data-f="cnt"'+(wCnt(w)?' checked':'')+'> licz przy osobach</label>').join('')+
     '<button class="btn ghost sm" data-act="caddwaste">＋ Dodaj produkt</button></div>';
   }
   if(S==='tasks'){
@@ -2432,7 +2483,7 @@ function render(){
   if(route.name==='form'&&!draft)route={name:'home'};
   if(sync.role==='staff'&&route.name==='sch')route={name:'home'};
   if(route.name==='set'&&!cfgEdit)route={name:'home'};
-  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','grafmgr','reset','wastemgr','rushmgr','empcard','contests','annboard','regalmgr','shelfed','practice','practicedone','kudos','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
+  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','grafmgr','reset','wastemgr','empcard','contests','annboard','regalmgr','shelfed','practice','practicedone','kudos','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
   if(sync.role==='priv'&&!['home','graf','swap','sch','myhours','mykudos','mycontests','regalme','guide','intro'].concat(isDep()?['exp','expmgr','swapmgr','taskmgr','dtasks','dhist','ddetail','orders']:[]).includes(route.name))route={name:'home'};
   if(isDep()&&route.name==='exp'&&!expBy&&me)expBy=me;
   if(['myhours','mykudos'].includes(route.name)&&(sync.role!=='priv'||!me))route={name:'home'};
@@ -2457,7 +2508,6 @@ function render(){
     case 'grafmgr':m.innerHTML=grafMgrHTML();break;
     case 'swapmgr':m.innerHTML=swapMgrHTML();break;
     case 'wastemgr':m.innerHTML=pdfHead('Straty gastro')+wasteMgrHTML();break;
-    case 'rushmgr':m.innerHTML=pdfHead('Przeklikiwanie wg osób')+rushMgrHTML();break;
     case 'empcard':m.innerHTML=pdfHead('Karta pracownika')+empCardHTML();break;
     case 'contests':m.innerHTML=pdfHead('Konkursy')+contestsHTML();break;
     case 'annboard':m.innerHTML=annboardHTML();break;
@@ -2582,7 +2632,7 @@ async function onFiles(files,fresh){
   const label=isTask?((taskById(tid)||{}).t||'Zadanie'):k==='general'?'Zdjęcie ogólne':k==='sales'?'Raport sprzedaży':((findItem(draft,k)||{}).t||'');
   const ids=[];
   for(const f of files){
-    if(!(await isFreshShot(f))){draft.galBlocked=(draft.galBlocked||0)+1;saveDraftSoon();toast('Potrzebne świeże zdjęcie – zrób je aparatem na miejscu 📷');if(mode==='ok'||isTask)pending={k,mode,tapAt};continue}
+    if(!(await isFreshShot(f))){toast('Potrzebne świeże zdjęcie – zrób je aparatem na miejscu 📷');if(mode==='ok'||isTask)pending={k,mode,tapAt};continue}
     try{const b=await compress(f,label);const id='p'+uid();await phPut(id,b);ids.push(id)}
     catch(err){toast('Nie udało się dodać zdjęcia')}
   }
@@ -2710,7 +2760,7 @@ function finish(){
     for(const w of (d.wasteItems||[])){const n=num((d.waste||{})[w.id]);if(n===null||n<0||Math.round(n)!==n){toast('Wpisz straty (0 jeśli brak): '+w.name);goTo($('#waste'));return}}
     (d.wasteItems||[]).forEach(w=>{d.waste[w.id]=num(d.waste[w.id])});
   }
-  if(d.kind==='start'){const pe=prevEndFor(Date.now());d.prevEndId=pe?pe.id:null;d.prevPeople=[d.from1,d.from2].filter(Boolean);d.prevEndAt=pe?pe.done:null}
+  if(d.kind==='start'){const pe=prevEndFor(Date.now());d.prevEndId=pe?pe.id:null;d.prevPeople=[d.from1,d.from2,d.from3].filter(Boolean);d.prevEndAt=pe?pe.done:null}
   if(d.shiftKey){const cw=crewOf(keyDate(d.shiftKey),keySh(d.shiftKey));if(cw){d.crew=cw;d.offSched=people(d).filter(n=>!cw.includes(n))}}
   d.done=Date.now();
   if(d.drawn&&d.filler!==d.drawn)d.drawOverride=true;
@@ -2761,7 +2811,7 @@ function saveCfg(){
     })).filter(s=>s.items.length);
     if(!lists[kind].length){toast('Lista jest pusta: '+KIND[kind]);return}
   }
-  cfg={depName:c.staff.includes(c.depName)?c.depName:'',goalSplit:clampInt(c.goalSplit==null?70:c.goalSplit,0,100,70),guide:String(c.guide||'').replace(/\r/g,'').trim(),schRules:c.schRules==null?SCH_RULES_DEF:String(c.schRules).replace(/\r/g,'').trim(),fun:c.fun!==false,drawFill:c.drawFill!==false,minCrew:clampInt(c.minCrew,1,30,MIN_CREW_DEF),uOverlap:clampInt(c.uOverlap,0,31,0),waste:(c.waste||[]).filter(w=>String(w.name||'').trim()).map(w=>({id:w.id,name:String(w.name).trim(),goal:w.goal||''})),tasks:saveTasks(c),taskLimit:{D:clampInt((c.taskLimit||{}).D,0,5,1),N:clampInt((c.taskLimit||{}).N,0,5,2)},auditOn:cfg.auditOn!==false,ver:4,listsVer:4,station:String(c.station||'').trim(),managerPin:pin,staff,randomPhotos:clampInt(c.randomPhotos,0,10,2),photoLimit:clampInt(c.photoLimit,15,900,60),tapGap:clampInt(c.tapGap,0,10,2),expWarn:clampInt(c.expWarn==null?10:c.expWarn,1,60,10),salesPhoto:!!c.salesPhoto,revoked:Array.isArray(c.revoked)?c.revoked.map(String):[],contests:Array.isArray(c.contests)?c.contests:[],announcements:Array.isArray(c.announcements)?c.announcements:[],regalOn:cfg.regalOn!==false,goals,lists};
+  cfg={depName:c.staff.includes(c.depName)?c.depName:'',goalSplit:clampInt(c.goalSplit==null?70:c.goalSplit,0,100,70),guide:String(c.guide||'').replace(/\r/g,'').trim(),schRules:c.schRules==null?SCH_RULES_DEF:String(c.schRules).replace(/\r/g,'').trim(),fun:c.fun!==false,drawFill:c.drawFill!==false,minCrew:clampInt(c.minCrew,1,30,MIN_CREW_DEF),uOverlap:clampInt(c.uOverlap,0,31,0),waste:(c.waste||[]).filter(w=>String(w.name||'').trim()).map(w=>({id:w.id,name:String(w.name).trim(),goal:w.goal||'',cnt:wCnt(w)})),tasks:saveTasks(c),taskLimit:{D:clampInt((c.taskLimit||{}).D,0,5,1),N:clampInt((c.taskLimit||{}).N,0,5,2)},auditOn:cfg.auditOn!==false,ver:4,listsVer:4,station:String(c.station||'').trim(),mgrHi:String(c.mgrHi||'').trim(),sh0:clampInt(c.sh0,6,8,7),managerPin:pin,staff,randomPhotos:clampInt(c.randomPhotos,0,10,2),photoLimit:clampInt(c.photoLimit,15,900,60),tapGap:clampInt(c.tapGap,0,10,2),expWarn:clampInt(c.expWarn==null?10:c.expWarn,1,60,10),salesPhoto:!!c.salesPhoto,revoked:Array.isArray(c.revoked)?c.revoked.map(String):[],contests:Array.isArray(c.contests)?c.contests:[],announcements:Array.isArray(c.announcements)?c.announcements:[],regalOn:cfg.regalOn!==false,goals,lists};
   LS.set('pz_cfg',cfg);cfgEdit=null;cfgBase=null;mgrUntil=Date.now()+5*60000;
   toast('✅ Zapisano'+(draft?' – zmiany list obowiązują od następnej checklisty':''));
   if(mgrOpen()){cfgEdit=clone(cfg);cfgBase=clone(cfg);setSec=null;edItem=null;route={name:'set'};render();window.scrollTo(0,0)}else go('home');
@@ -2776,11 +2826,11 @@ document.addEventListener('click',async e=>{
       if(route.name==='set'){if(cfgEdit&&JSON.stringify(cfgEdit)!==JSON.stringify(cfgBase)&&confirm('Masz niezapisane zmiany w ustawieniach. Zapisać je?')){saveCfg();break}cfgEdit=null}
       if(route.name==='dtasks'){cfgEdit=null;go('taskmgr');break}
       if(mgrOpen()&&SET_TOOLS.includes(route.name)&&(route.arg==='set'||route.name==='practice')){openSet(route.name==='taskmgr'?'tasks':null);break}
-      if(route.name==='rushmgr'&&mgrOpen()){go('stats');break}
+      if(route.name==='empcard'&&route.from==='stats'&&mgrOpen()){go('stats');break}
       if(route.name==='shelfed'&&mgrOpen()){shelfEd=null;go('regalmgr');break}
       if(route.name==='ddetail'){go('dhist');break}
       if(route.name==='sch'&&schMgr){schMgr=false;schDraft=null;go('schmgr');break}
-      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','grafmgr','wastemgr','rushmgr','empcard','contests','annboard','regalmgr','reset','practice','practicedone','kudos','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
+      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','grafmgr','wastemgr','empcard','contests','annboard','regalmgr','reset','practice','practicedone','kudos','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
     case 'home': if(route.name==='set'){if(cfgEdit&&JSON.stringify(cfgEdit)!==JSON.stringify(cfgBase)&&confirm('Masz niezapisane zmiany w ustawieniach. Zapisać je?')){saveCfg();break}cfgEdit=null;setSec=null} go('home'); break;
     case 'hist': go(mgrOpen()?'hist':'lock','panel'); break;
     case 'panel': go(mgrOpen()?'panel':'lock','panel'); break;
@@ -2818,6 +2868,7 @@ document.addEventListener('click',async e=>{
       saveGraf();const sc=document.querySelector('.scroll');const sl=sc?sc.scrollLeft:0;render();const sc2=document.querySelectorAll('.scroll')[0];if(sc2)sc2.scrollLeft=sl;break}
     case 'grimport': {const v=grView,k=skey(v),txt=$('#grpaste').value;if(!txt.trim()){toast('Wklej dane z Excela');return}
       const r=grParse(txt,v);if(!r.names.length){toast('Nie rozpoznano żadnego wiersza');return}
+      {let odd=0,all=0;Object.values(r.rows).forEach(x=>Object.values(x).forEach(c=>{if(isSh(c))all++;if(isP(c)&&c!=='P'&&pLen(c)===12)odd++}));if(odd>all/3&&!confirm('Godziny w tym grafiku nie pasują do godzin stacji ('+dayH()+' i '+nightH()+').\n\nSprawdź Ustawienia → Stacja → Godziny zmian. Wczytać mimo to?'))return}
       if(graf[k]&&Object.keys(graf[k].rows).length&&!confirm('Zastąpić grafik na '+monthName(v)+'?'))return;
       graf[k]={rows:r.rows,pub:graf[k]?graf[k].pub:false,changes:[],mod:{},at:Date.now()};saveGraf();
       const unk=r.names.filter(n=>!cfg.staff.includes(n));toast('Wczytano '+r.names.length+' os.'+(unk.length?' · spoza listy pracowników: '+unk.join(', '):''));render();break}
@@ -2962,8 +3013,8 @@ document.addEventListener('click',async e=>{
     case 'devrevoke': {if(!mgrOpen())return;const id=b.dataset.id;if(!confirm('Odciąć dostęp temu telefonowi'+(b.dataset.n?' ('+b.dataset.n+')':'')+'?\n\nAplikacja przestanie u niego działać przy najbliższym połączeniu.'))return;cfg.revoked=[...new Set([...(cfg.revoked||[]),id])];LS.set('pz_cfg',cfg);doSync();render();break}
     case 'devunrevoke': {if(!mgrOpen())return;const id=b.dataset.id;cfg.revoked=(cfg.revoked||[]).filter(x=>x!==id);LS.set('pz_cfg',cfg);doSync();render();break}
     case 'wastemgr': if(!mgrOpen())return;wasteMk=null;go('wastemgr');break;
-    case 'rushmgr': if(!mgrOpen())return;rushMk=null;go('rushmgr');break;
-    case 'empcard': if(!mgrOpen())return;empMk=null;go('empcard');break;
+    case 'empgo': if(!mgrOpen())return;empMk=null;empSel=b.dataset.n;whoOpen=b.dataset.i?+b.dataset.i:-1;go('empcard',null,'stats');{const e=document.getElementById('why');if(e&&whoOpen>=0)window.scrollTo(0,Math.max(0,e.getBoundingClientRect().top+window.scrollY-document.querySelector('header').offsetHeight-10))}break;
+    case 'empcard': if(!mgrOpen())return;empMk=null;whoOpen=-1;go('empcard');break;
     case 'contests': if(!mgrOpen())return;conSel=null;go('contests');break;
     case 'anntog': {const id=b.dataset.id,a=annList().find(x=>x.id===id);if(!a)return;annOpen[id]=!annOpen[id];if(annOpen[id]){const S=LS.get('pz_annseen',{})||{},N={};annList().forEach(x=>{if(S[x.id])N[x.id]=S[x.id]});N[id]=a.at||1;LS.set('pz_annseen',N)}render();break}
     case 'annboard': if(!mgrOpen())return;annSel=null;go('annboard');break;
@@ -2986,7 +3037,6 @@ document.addEventListener('click',async e=>{
     case 'conpub': {if(!mgrOpen())return;const c=conList().find(x=>x.id===b.dataset.id);if(c){c.pub=!c.pub;c.at=Date.now();LS.set('pz_cfg',cfg);doSync();render()}break}
     case 'condel': {if(!mgrOpen())return;if(!confirm('Usunąć ten konkurs na stałe?'))return;cfg.contests=conList().filter(x=>x.id!==b.dataset.id);conSel=null;LS.set('pz_cfg',cfg);doSync();render();break}
     case 'empm': {const mk=empMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);empMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
-    case 'rushm': {const mk=rushMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);rushMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
     case 'wastem': {const mk=wasteMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);wasteMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
     case 'devs': if(!mgrOpen())return;go('devs');break;
     case 'salesm': {const mk=salesMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);salesMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
@@ -2997,10 +3047,10 @@ document.addEventListener('click',async e=>{
       kudos[P.id]=Object.assign({},P,{items:pick,pub:true,at:Date.now()});saveKudos();ackSet(['kud:'+P.id]);toast('Opublikowano – zespół zobaczy wyróżnienia');render();break}
     case 'kudhide': {if(!mgrOpen())return;if(!confirm('Ukryć wyróżnienia przed zespołem?'))return;const r=kudos[b.dataset.id];if(r){r.pub=false;r.at=Date.now();saveKudos()}delete kudSel[b.dataset.id];render();break}
     case 'pnew': if(!mgrOpen())return;practiceStart(b.dataset.kind);break;
-    case 'closed': toast(KIND[b.dataset.kind]+' możliwe w godz. '+WIN_TXT[b.dataset.kind]);break;
+    case 'closed': toast(KIND[b.dataset.kind]+' możliwe w godz. '+winTxt(b.dataset.kind));break;
     case 'new':
       if(!cfg.staff.length){toast('Najpierw kierownik dodaje pracowników w ustawieniach');return}
-      if(b.dataset.kind!=='audit'&&!winFor(b.dataset.kind,Date.now())&&!(mgrOpen()&&cfg.managerPin)){toast(KIND[b.dataset.kind]+' możliwe w godz. '+WIN_TXT[b.dataset.kind]);render();return}
+      if(b.dataset.kind!=='audit'&&!winFor(b.dataset.kind,Date.now())&&!(mgrOpen()&&cfg.managerPin)){toast(KIND[b.dataset.kind]+' możliwe w godz. '+winTxt(b.dataset.kind));render();return}
       {const kd=b.dataset.kind,dn=kd!=='audit'&&winFor(kd,Date.now())?doneFor(kd,shiftKeyAt(Date.now())):null;
        if(dn){if(!(mgrOpen()&&cfg.managerPin)){toast(KIND[kd]+' tej zmiany jest już wykonane ('+hm(dn.done)+', '+(dn.filler||'')+')');render();return}
          if(!confirm(KIND[kd]+' tej zmiany jest już wykonane ('+hm(dn.done)+', '+(dn.filler||'')+'). Zrobić drugie jako kierownik?'))return}}
@@ -3148,7 +3198,7 @@ document.addEventListener('input',e=>{
     if(ds.cfg!==undefined){cfgEdit[ds.cfg]=t.type==='checkbox'?t.checked:t.value;return}
     if(ds.staff!==undefined){cfgEdit.staff[+ds.staff]=t.value;return}
     if(ds.goal!==undefined){cfgEdit.goals[+ds.goal][ds.f]=t.value;return}
-    if(ds.wst!==undefined){cfgEdit.waste[+ds.wst][ds.f]=t.value;return}
+    if(ds.wst!==undefined){cfgEdit.waste[+ds.wst][ds.f]=ds.f==='cnt'?t.checked:t.value;return}
     if(ds.task!==undefined){cfgEdit.tasks[+ds.task][ds.f]=t.type==='checkbox'?t.checked:t.value;return}
     if(ds.tlim!==undefined){cfgEdit.taskLimit=cfgEdit.taskLimit||{};cfgEdit.taskLimit[ds.tlim]=t.value;return}
     if(ds.sec!==undefined){cfgEdit.lists[editTab][+ds.sec][ds.f]=t.value;return}
@@ -3187,10 +3237,11 @@ document.addEventListener('change',e=>{
   if(ds.ann!==undefined){const a=annList().find(x=>x.id===annSel);if(a){a[ds.ann]=t.value;a.at=Date.now();LS.set('pz_cfg',cfg);if(ds.ann==='from'||ds.ann==='to')render()}return}
   if(ds.expby){expBy=t.value;expEdit=null;expKeep=null;render();return}
   if(ds.grmine){grMine=t.value;render();return}
+  if(ds.grph){const P=grPH.slice();P[+ds.grph]=+t.value;if(P[1]-P[0]<1){toast('Koniec musi być później niż początek');render();return}if(P[1]-P[0]>12){toast('Zmiana może mieć najwyżej 12 godzin');render();return}grPH=P;grBrush=pCode(...grPH);render();return}
   if(ds.schby){schBy=t.value;schDraft=null;render();return}
   if(ds.sel&&draft){
     const f=ds.sel,v=t.value;
-    const others=['filler','partner','third','from1','from2'].filter(x=>x!==f).map(x=>draft[x]);
+    const others=['filler','partner','third','from1','from2','from3'].filter(x=>x!==f).map(x=>draft[x]);
     if(v&&others.includes(v)){toast(v+' jest już wybrany/a');t.value=draft[f]||'';return}
     draft[f]=v;
     if(draft.filler&&draft.partner&&(draft.kind!=='start'||draft.from1)&&!draft.listAt)draft.listAt=Date.now();
