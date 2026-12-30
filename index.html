@@ -434,7 +434,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='4.16',APP_DATE='30.12.2026';
+const APP_VER='4.17',APP_DATE='30.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -697,6 +697,8 @@ const swStatus=x=>x.mgr?(x.mgr.ok?'✅ zatwierdzona'+(x.applied?' · grafik zakt
 let draft=LS.get('pz_draft',null);
 if(draft&&draft.v!==4)draft=null;
 let cfgBase=null,cfgEdit=null, editTab='start', mgrUntil=0;
+/* 5 minut liczy się od ostatniego dotknięcia ekranu kierownika, a nie od wpisania PIN-u */
+const mgrTouch=()=>{if(cfg.managerPin&&mgrUntil&&Date.now()<mgrUntil&&!['home','lock','form','done','graf','guide','intro'].includes(route.name))mgrUntil=Date.now()+5*60000};
 const mgrOpen=()=>!(typeof sync!=='undefined'&&sync&&sync.role==='priv')&&(!cfg.managerPin||Date.now()<mgrUntil);/* prywatny telefon / zastępca nigdy nie jest w trybie kierownika */
 
 let dbp=null;
@@ -957,6 +959,16 @@ let saveT;
 function saveDraft(){clearTimeout(saveT);if(draft)LS.set('pz_draft',draft)}
 function saveDraftSoon(){clearTimeout(saveT);saveT=setTimeout(saveDraft,400)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveDraft()});
+/* w trakcie wypełniania listy ekran nie gaśnie sam; po 4 min bez dotknięcia telefon wraca do zwykłego wygaszania */
+let wakeL=null,lastTap=Date.now();
+async function keepAwake(){try{
+  const want=typeof route!=='undefined'&&route.name==='form'&&!!draft&&!document.hidden&&Date.now()-lastTap<4*60000;
+  if(want&&!wakeL&&navigator.wakeLock){const w=await navigator.wakeLock.request('screen');wakeL=w;w.addEventListener('release',()=>{if(wakeL===w)wakeL=null})}
+  else if(!want&&wakeL){const w=wakeL;wakeL=null;await w.release()}
+}catch(e){wakeL=null}}
+document.addEventListener('pointerdown',()=>{lastTap=Date.now();mgrTouch();keepAwake()},true);
+document.addEventListener('input',()=>{lastTap=Date.now();mgrTouch()},true);
+document.addEventListener('visibilitychange',keepAwake);setInterval(keepAwake,30000);
 
 /* ===== licznik kroków (cichy, tylko do raportu kierownika) ===== */
 const M_PER_STEP=0.7, LOW_M={start:30,end:20,audit:50};
@@ -2490,7 +2502,7 @@ function render(){
   if(route.name==='form'&&!draft)route={name:'home'};
   if(sync.role==='staff'&&route.name==='sch')route={name:'home'};
   if(route.name==='set'&&!cfgEdit)route={name:'home'};
-  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','grafmgr','reset','wastemgr','empcard','contests','annboard','regalmgr','shelfed','practice','practicedone','kudos','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:'panel'};
+  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','grafmgr','reset','wastemgr','empcard','contests','annboard','regalmgr','shelfed','practice','practicedone','kudos','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:['practice','practicedone'].includes(route.name)?route.name:'panel'};
   if(sync.role==='priv'&&!['home','graf','swap','sch','myhours','mykudos','mycontests','regalme','guide','intro'].concat(isDep()?['exp','expmgr','swapmgr','taskmgr','dtasks','dhist','ddetail','orders']:[]).includes(route.name))route={name:'home'};
   if(isDep()&&route.name==='exp'&&!expBy&&me)expBy=me;
   if(['myhours','mykudos'].includes(route.name)&&(sync.role!=='priv'||!me))route={name:'home'};
@@ -2689,7 +2701,8 @@ function gate(){
 function pdfHead(t){return '<div class="pdfhead"><b style="color:#13355c;font-size:12pt">MOYA'+(cfg.station?' · '+esc(cfg.station):'')+'</b> · '+esc(t)+' · wygenerowano '+fmt(Date.now())+'</div>'}
 function pdfBtn(){return '<button class="btn ghost noprint" data-act="pdf">📄 Pobierz PDF</button>'}
 function doPdf(){document.querySelectorAll('details').forEach(d=>{if(!d.closest('.noprint'))d.open=true});setTimeout(()=>window.print(),150)}
-let practiceRes=null;
+let practiceRes=(x=>x&&Date.now()-(x.at||0)<24*36e5?x:null)(LS.get('pz_prac',null));
+const keepPrac=()=>LS.set('pz_prac',practiceRes);
 function needDate(){const i=$('#e-date'),m=$('#e-dmsg');if(m)m.style.display='block';if(i){i.style.borderColor='var(--bad)';i.style.boxShadow='0 0 0 3px rgba(220,38,38,.2)';i.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>{try{i.focus();if(i.showPicker)i.showPicker()}catch(e){}},300)}}
 /* ===== czas kierownika jako odniesienie w raportach (średnia z 3 ostatnich zapisanych list) ===== */
 const benchL=k=>((cfg.bench||{})[k]||[]).filter(x=>x&&x.m>0);
@@ -2712,18 +2725,18 @@ function finishPractice(){
   if(stop)return;
   d.done=Date.now();if(d.ped){d.steps=(d.stepTs||[]).length;delete d.stepTs}
   const st=stats(d),sp=speed(d);
-  practiceRes={kind:d.kind,ok:st.ok,bad:st.bad,total:st.total,mins:sp.mins,saved:false,openM:sp.openM,steps:d.steps||0,fast:d.blocked||0,late:lateCount(d),
+  practiceRes={at:Date.now(),kind:d.kind,ok:st.ok,bad:st.bad,total:st.total,mins:sp.mins,saved:false,openM:sp.openM,steps:d.steps||0,fast:d.blocked||0,late:lateCount(d),
     score:d.kind==='audit'?auditScore(d):null,problems:problems(d),uwagi:(d.uwagi||'').trim(),texts:dTexts(Object.assign({},d,{uwagi:''}))};
-  allPhotos(d).forEach(phDel);draft=null;localStorage.removeItem('pz_draft');go('practicedone');
+  allPhotos(d).forEach(phDel);draft=null;localStorage.removeItem('pz_draft');keepPrac();go('practicedone');
 }
 function practiceHTML(){
   const pt=(ic,c,kd,l)=>tileHTML('pnew',ic,c,l,benchOf(kd)?'Twój czas: '+benchOf(kd)+' min':'Bez Twojego czasu',null).replace('data-act="pnew"','data-act="pnew" data-kind="'+kd+'"');
   let h='<div class="card"><h2>🧪 Checklista próbna</h2><div class="small">Przejdź listę sam, tak jak pracownik. Na końcu możesz zapisać <b>swój czas</b> – będzie odniesieniem w raportach.<br>Sama lista i zdjęcia <b>nie trafiają</b> do raportów, statystyk ani do bazy, więc nadaje się też do szkolenia nowej osoby.</div></div>';
   if(draft&&draft.practice)h+='<button class="banner" data-act="cont"><b>🧪 Próba – w trakcie</b><span>'+KIND[draft.kind]+'</span><br><span class="go">Dokończ</span></button>';
   if(draft&&!draft.practice)h+='<div class="card warn small">Na tym urządzeniu trwa prawdziwa checklista ('+KIND[draft.kind]+'). Próbę możesz zacząć po jej zakończeniu.</div>';
+  if(practiceRes&&!practiceRes.saved&&!(draft&&draft.practice))h+='<div class="card" style="border-left:6px solid #16794c"><h2>⏱️ Ostatnia próba – czas niezapisany</h2><div class="small">'+KIND[practiceRes.kind]+' · '+fmt(practiceRes.at)+' · <b>'+(practiceRes.mins||'<1')+' min</b></div><button class="btn" style="margin-top:10px" data-act="benchsave">Zapisz mój czas jako odniesienie</button></div>';
   h+='<div class="tg cp hm">'+pt('▶️','c1','start','Przyjęcie zmiany')+pt('⏹️','c2','end','Zdanie zmiany')+pt('☕','c6','audit','Audyt Caffe MOYA')+'</div>';
-  const has=['start','end','audit'].filter(k=>benchOf(k));
-  if(has.length)h+='<div class="card"><h2>⏱️ Twój czas – odniesienie</h2><div class="mut small">Średnia z 3 ostatnich zapisanych list. Widzisz go tylko Ty, w raportach.</div>'+has.map(k=>'<div class="row"><div class="lbl">'+KIND[k]+': <b>'+benchOf(k)+' min</b><br><span class="mut small">'+benchL(k).map(x=>fmtD(dstr(new Date(x.at))).slice(0,5)+': '+x.m+' min').join(' · ')+'</span></div><button class="btn ghost sm" style="width:auto;flex:none;margin:0" data-act="benchdel" data-kind="'+k+'">Usuń</button></div>').join('')+'</div>';
+  h+='<div class="card"><h2>⏱️ Twój czas – odniesienie</h2><div class="mut small">Średnia z 3 ostatnich zapisanych. Widzisz go tylko Ty, w raportach. Możesz też wpisać czas ręcznie.</div>'+['start','end','audit'].map(k=>{const b=benchOf(k);return '<div class="row"><div class="lbl">'+KIND[k]+': <b>'+(b?b+' min':'–')+'</b>'+(b?'<br><span class="mut small">'+benchL(k).map(x=>fmtD(dstr(new Date(x.at))).slice(0,5)+': '+x.m+' min').join(' · ')+'</span>':'')+'</div><button class="btn ghost sm" style="width:auto;flex:none;margin:0" data-act="benchman" data-kind="'+k+'">Wpisz</button>'+(b?'<button class="btn ghost sm" style="width:auto;flex:none;margin:0" data-act="benchdel" data-kind="'+k+'" aria-label="Usuń czas">✕</button>':'')+'</div>'}).join('')+'</div>';
   return h;
 }
 function practiceDoneHTML(){
@@ -3065,7 +3078,9 @@ document.addEventListener('click',async e=>{
     case 'pnew': if(!mgrOpen())return;practiceStart(b.dataset.kind);break;
     case 'benchsave': {const R=practiceRes;if(!mgrOpen()||!R||R.saved)return;
       if((R.fast>3||R.mins<2)&&!confirm('Część punktów została zaznaczona bardzo szybko, więc '+R.mins+' min może być słabym odniesieniem. Zapisać mimo to?'))return;
-      if(!cfg.bench)cfg.bench={};cfg.bench[R.kind]=[{m:R.mins,at:Date.now()}].concat(benchL(R.kind)).slice(0,3);R.saved=true;LS.set('pz_cfg',cfg);syncSoon();toast('✅ Zapisano Twój czas');render();break}
+      if(!cfg.bench)cfg.bench={};cfg.bench[R.kind]=[{m:R.mins,at:Date.now()}].concat(benchL(R.kind)).slice(0,3);R.saved=true;keepPrac();LS.set('pz_cfg',cfg);syncSoon();toast('✅ Zapisano Twój czas');render();break}
+    case 'benchman': {if(!mgrOpen())return;const kd=b.dataset.kind,x=prompt(KIND[kd]+': ile minut zajmuje Ci ta lista?','');if(x==null)return;const v=parseInt(x,10);if(!(v>=1&&v<=180)){toast('Wpisz liczbę minut od 1 do 180');return}
+      if(!cfg.bench)cfg.bench={};cfg.bench[kd]=[{m:v,at:Date.now()}].concat(benchL(kd)).slice(0,3);LS.set('pz_cfg',cfg);syncSoon();toast('✅ Zapisano: '+v+' min');render();break}
     case 'benchdel': {if(!mgrOpen())return;const kd=b.dataset.kind;if(!confirm('Usunąć Twój czas z listy „'+KIND[kd]+'”?'))return;if(cfg.bench)delete cfg.bench[kd];LS.set('pz_cfg',cfg);syncSoon();toast('Usunięto');render();break}
     case 'closed': toast(KIND[b.dataset.kind]+' możliwe w godz. '+winTxt(b.dataset.kind));break;
     case 'new':
