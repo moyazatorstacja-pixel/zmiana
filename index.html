@@ -434,7 +434,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='4.19',APP_DATE='30.12.2026';
+const APP_VER='4.20',APP_DATE='30.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -512,14 +512,24 @@ let tst=LS.get('pz_tstate',{last:{},assign:{},pending:{}});
 const saveTst=()=>LS.set('pz_tstate',tst);
 function shiftKeyAt(t){const d=new Date(t),h=d.getHours();if(h>=SH0()&&h<SH0()+12)return dstr(d)+'D';if(h>=SH0()+12)return dstr(d)+'N';const y=new Date(d);y.setDate(y.getDate()-1);return dstr(y)+'N'}
 const taskById=id=>(cfg.tasks||[]).find(t=>t.id===id);
+/* ile okresów minęło od wykonania – w dniach kalendarzowych zmiany, nie w godzinach
+   (dniówka zdaje ok. 19, a następna zaczyna o 7 – to 12 h, ale już kolejny dzień); null = jeszcze nie robione */
+function taskR(t,day){const last=tst.last[t.id];if(!last)return null;return Math.round((new Date(day+'T12:00')-new Date(keyDate(shiftKeyAt(last-2*36e5))+'T12:00'))/864e5)/t.every}
+const isDaily=t=>+t.every===1;
 function ensureAssign(key){
-  if(tst.assign[key])return tst.assign[key];
-  const sh=key.slice(-1),now=Date.now(),fits=t=>t.shift==='any'||t.shift===sh;
-  const carry=Object.keys(tst.pending).filter(id=>tst.pending[id]!==key&&taskById(id)&&fits(taskById(id)));
+  const sh=key.slice(-1),day=keyDate(key),now=Date.now(),fits=t=>t.shift==='any'||t.shift===sh,cur=tst.assign[key];
+  /* codzienne: zawsze, poza limitem losowania */
+  const daily=(cfg.tasks||[]).filter(t=>isDaily(t)&&fits(t)&&(()=>{const x=taskR(t,day);return x==null||x>=1})()).map(t=>t.id);
+  if(cur){ /* zadanie codzienne dodane w trakcie zmiany */
+    if(key!==shiftKeyAt(now)||doneFor('end',key))return cur;
+    const add=daily.filter(id=>!cur.ids.includes(id));if(!add.length)return cur;
+    cur.ids=add.concat(cur.ids);add.forEach(id=>tst.pending[id]=key);saveTst();return cur;
+  }
+  const carry=Object.keys(tst.pending).filter(id=>tst.pending[id]!==key&&taskById(id)&&fits(taskById(id))&&!isDaily(taskById(id)));
   const lim=Math.max((cfg.taskLimit||{})[sh]??(sh==='N'?2:1),0);
-  const cand=(cfg.tasks||[]).filter(t=>fits(t)&&!tst.pending[t.id]).map(t=>{const last=tst.last[t.id]||0;return{t,r:last?(now-last)/(t.every*864e5):5}}).filter(x=>x.r>=0.85)
+  const cand=(cfg.tasks||[]).filter(t=>fits(t)&&!isDaily(t)&&!tst.pending[t.id]).map(t=>{const x=taskR(t,day);return{t,r:x==null?5:x}}).filter(x=>x.r>=0.85)
     .map(x=>({id:x.t.id,sc:x.r*(0.5+Math.random())})).sort((a,b)=>b.sc-a.sc);
-  const ids=carry.concat(cand.slice(0,Math.max(0,lim-carry.length)).map(x=>x.id));
+  const ids=daily.concat(carry,cand.slice(0,Math.max(0,lim-carry.length)).map(x=>x.id));
   tst.assign[key]={ids,carry,at:now};ids.forEach(id=>tst.pending[id]=key);
   const old=dstr(new Date(now-60*864e5));for(const k in tst.assign)if(k<old)delete tst.assign[k];
   saveTst();return tst.assign[key];
@@ -1182,7 +1192,7 @@ function homeHTML(){
   {const t=todayStr(),dD=crewOf(t,'D',true),nN=crewOf(t,'N',true);
    if(dD||nN)h+='<button class="crew" data-act="graf"><span class="t">Dziś na zmianie</span><span class="r"><em>☀️ dzień</em><b>'+esc((dD||[]).join(', ')||'—')+'</b></span><span class="r"><em>🌙 noc</em><b>'+esc((nN||[]).join(', ')||'—')+'</b></span>'+pRow(t)+'</button>';}
   {const L=ordersFor(shiftKeyAt(Date.now()));if(L.length)h+='<div class="card warn" style="border-left:6px solid #7c5cff"><h2>📌 Polecenia na tę zmianę</h2>'+L.map(o=>'<div class="pi">• '+esc(o.txt)+' <span class="mut small">– '+esc(o.by||'kierownik')+'</span></div>').join('')+'</div>';}
-  {const as=tst.assign[shiftKeyAt(Date.now())];if(as&&as.ids.filter(taskById).length)h+='<div class="card"><h2>🎯 Zadania tej zmiany</h2>'+as.ids.filter(taskById).map(id=>'<div class="pi">'+(tst.pending[id]?'• ':'✅ ')+esc(taskById(id).t)+'</div>').join('')+'</div>';}
+  {const sk=shiftKeyAt(Date.now()),as=tst.assign[sk]&&sync.role!=='manager'?ensureAssign(sk):tst.assign[sk];if(as&&as.ids.filter(taskById).length)h+='<div class="card"><h2>🎯 Zadania tej zmiany</h2>'+as.ids.filter(taskById).map(id=>'<div class="pi">'+(tst.pending[id]?'• ':'✅ ')+esc(taskById(id).t)+'</div>').join('')+'</div>';}
   const cm=todayStr().slice(0,7),nmk=skey(nextMonth()),pub=(graf[cm]&&graf[cm].pub)||(graf[nmk]&&graf[nmk].pub);
   const nb=swaps.filter(x=>x.bOk!==false&&!x.mgr).length,due=dueExps().length,soon=exps.filter(e=>!e.done&&e.date>todayStr()).length;
   const nm=schTarget(),open=schIsOpen(),left=schLeft(),mn=monthName(nm).split(' ')[0];
@@ -1513,7 +1523,7 @@ function taskCard(d){
   const as=ensureAssign(d.shiftKey),ids=as.ids.filter(taskById);if(!ids.length)return'';
   const carry=as.carry||[];
   if(d.kind==='start')return '<div class="card warn"><h2>🎯 Zadania specjalne na tę zmianę</h2><div class="mut small">Do wykonania w trakcie zmiany – potwierdzicie je przy zdaniu zmiany.</div>'+
-    ids.map(id=>{const t=taskById(id);return '<div class="pi">'+(carry.includes(id)?'⏳ ':'• ')+esc(t.t)+(t.photo?' 📷':'')+(carry.includes(id)?' <span class="small" style="color:var(--bad)">(zaległe)</span>':'')+'</div>'}).join('')+'</div>';
+    ids.map(id=>{const t=taskById(id);return '<div class="pi">'+(carry.includes(id)?'⏳ ':'• ')+esc(t.t)+(t.photo?' 📷':'')+(isDaily(t)?' <span class="mut small">· codziennie</span>':'')+(carry.includes(id)?' <span class="small" style="color:var(--bad)">(zaległe)</span>':'')+'</div>'}).join('')+'</div>';
   const a=d.taskAct||{};
   return '<div class="card warn" id="tasks"><h2>🎯 Zadania specjalne<span class="cnt">'+ids.filter(id=>a[id]).length+'/'+ids.length+'</span></h2>'+
     ids.map(id=>{const t=taskById(id),x=a[id];
@@ -1689,8 +1699,8 @@ function auditMgrHTML(){
 }
 function taskMgrHTML(){
   const now=Date.now(),tasks=cfg.tasks||[];
-  const rows=tasks.map(t=>{const last=tst.last[t.id],r=last?(now-last)/(t.every*864e5):null,st=tst.pending[t.id]?'⏳ przydzielone':r==null?'':r>1.5?'<b style="color:var(--bad)">⚠️ zaległe</b>':r>=0.85?'wkrótce':'✅';
-    return '<div class="pi"><b>'+esc(t.t)+'</b><br><span class="mut small">co '+t.every+' dni · '+({any:'dowolna',D:'dzień',N:'noc'}[t.shift])+' · '+(last?'ostatnio: '+fmt(last):'jeszcze nie robione')+'</span>'+(st?' · '+st:'')+'</div>'}).join('');
+  const rows=tasks.map(t=>{const last=tst.last[t.id],r=taskR(t,keyDate(shiftKeyAt(now))),st=tst.pending[t.id]?'⏳ przydzielone':r==null?'':r>1.5?'<b style="color:var(--bad)">⚠️ zaległe</b>':r>=0.85?'wkrótce':'✅';
+    return '<div class="pi"><b>'+esc(t.t)+'</b><br><span class="mut small">'+(isDaily(t)?'codziennie':'co '+t.every+' dni')+' · '+({any:'dowolna',D:'dzień',N:'noc'}[t.shift])+' · '+(last?'ostatnio: '+fmt(last):'jeszcze nie robione')+'</span>'+(st?' · '+st:'')+'</div>'}).join('');
   const P={};hist.filter(r=>r.kind==='end'&&now-r.done<30*864e5).forEach(r=>(r.taskDone||[]).forEach(x=>people(r).forEach(n=>{const o=P[n]||(P[n]={ok:0,no:0});x.ok?o.ok++:o.no++})));
   const pr=Object.entries(P).sort((a,b)=>b[1].no-a[1].no);
   return '<div class="card"><h2>👥 Wykonanie – 30 dni</h2>'+(pr.length?'<div class="scroll"><table class="tbl"><tr><th>Osoba</th><th>✅ Wykonane</th><th>❌ Nie</th></tr>'+pr.map(([n,o])=>'<tr><td>'+esc(n)+'</td><td>'+o.ok+'</td><td>'+(o.no?'<b class="r">'+o.no+'</b>':'–')+'</td></tr>').join('')+'</table></div>':'<div class="mut small">Brak danych.</div>')+'</div>'+
@@ -1844,8 +1854,8 @@ function dDetailHTML(r){
 }
 function dTasksHTML(){
   const c=cfgEdit;if(!c)return '';
-  return '<div class="card"><h2>💪 Zadania specjalne – edycja</h2><div class="mut small">Zadania losowane na zmiany według zaległości. Ustaw, co ile dni zadanie ma się powtarzać i na której zmianie.</div>'+
-    c.tasks.map((t,i)=>'<div class="eds"><div class="ed"><input data-task="'+i+'" data-f="t" value="'+esc(t.t)+'" placeholder="Treść zadania"><button class="xb" data-act="cdeltask" data-i="'+i+'" aria-label="Usuń">✕</button></div>'+
+  return '<div class="card"><h2>💪 Zadania specjalne – edycja</h2><div class="mut small"><b>Co 1 dzień</b> = codziennie, bez losowania i poza limitem. <b>Pozostałe</b> są losowane, gdy zbliża się ich termin. Niewykonane przechodzi na następną zmianę.</div>'+
+    c.tasks.map((t,i)=>'<div class="eds"><div class="ed"><textarea data-task="'+i+'" data-f="t" rows="2" style="flex:1;min-width:0;margin:0;padding:8px;font-size:15px" placeholder="Treść zadania">'+esc(t.t)+'</textarea><button class="xb" data-act="cdeltask" data-i="'+i+'" aria-label="Usuń">✕</button></div>'+
       '<div class="ed"><span class="small mut">co</span><input class="sm" data-task="'+i+'" data-f="every" inputmode="numeric" value="'+esc(t.every)+'"><span class="small mut">dni</span>'+
       '<select data-task="'+i+'" data-f="shift">'+[['any','Dowolna zmiana'],['N','Tylko noc'],['D','Tylko dzień']].map(([v,l])=>'<option value="'+v+'"'+(t.shift===v?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'+
       '<label class="chk" style="margin-top:6px"><input type="checkbox" data-task="'+i+'" data-f="photo"'+(t.photo?' checked':'')+'> wymagane zdjęcie</label></div>').join('')+
@@ -2466,9 +2476,9 @@ function setHTML(){
   if(S==='tasks'){
   if(!c.tasks)c.tasks=[];if(!c.taskLimit)c.taskLimit={D:1,N:2};
   h+='<div class="card slist"><button class="srow" data-act="settool" data-v="taskmgr"><span class="si">📊</span><span class="st"><b>Wykonanie zadań</b><span>Kto robi, co zaległe</span></span><span class="sc">›</span></button></div>';
-  h+='<div class="card"><h2>🎯 Zadania specjalne</h2><div class="mut small">Losowane według zaległości: zadanie trafia na zmianę, gdy zbliża się jego termin. Niewykonane przechodzi na następną zmianę.</div>'+
-    '<div class="grid2" style="margin:8px 0 0"><label class="fld">Zadań na zmianę dzienną<input data-tlim="D" inputmode="numeric" value="'+esc(c.taskLimit.D)+'"></label><label class="fld">Zadań na zmianę nocną<input data-tlim="N" inputmode="numeric" value="'+esc(c.taskLimit.N)+'"></label></div>'+
-    c.tasks.map((t,i)=>'<div class="eds"><div class="ed"><input data-task="'+i+'" data-f="t" value="'+esc(t.t)+'" placeholder="Treść zadania"><button class="xb" data-act="cdeltask" data-i="'+i+'" aria-label="Usuń">✕</button></div>'+
+  h+='<div class="card"><h2>🎯 Zadania specjalne</h2><div class="mut small"><b>Co 1 dzień</b> = codziennie, bez losowania i poza limitem. <b>Pozostałe</b> są losowane, gdy zbliża się ich termin. Niewykonane przechodzi na następną zmianę.</div>'+
+    '<div class="grid2" style="margin:8px 0 0"><label class="fld">Losowanych na dzień<input data-tlim="D" inputmode="numeric" value="'+esc(c.taskLimit.D)+'"></label><label class="fld">Losowanych na noc<input data-tlim="N" inputmode="numeric" value="'+esc(c.taskLimit.N)+'"></label></div>'+
+    c.tasks.map((t,i)=>'<div class="eds"><div class="ed"><textarea data-task="'+i+'" data-f="t" rows="2" style="flex:1;min-width:0;margin:0;padding:8px;font-size:15px" placeholder="Treść zadania">'+esc(t.t)+'</textarea><button class="xb" data-act="cdeltask" data-i="'+i+'" aria-label="Usuń">✕</button></div>'+
       '<div class="ed"><span class="small mut">co</span><input class="sm" data-task="'+i+'" data-f="every" inputmode="numeric" value="'+esc(t.every)+'"><span class="small mut">dni</span>'+
       '<select data-task="'+i+'" data-f="shift">'+[['any','Dowolna zmiana'],['N','Tylko noc'],['D','Tylko dzień']].map(([v,l])=>'<option value="'+v+'"'+(t.shift===v?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'+
       '<label class="chk" style="margin-top:6px"><input type="checkbox" data-task="'+i+'" data-f="photo"'+(t.photo?' checked':'')+'> wymagane zdjęcie</label></div>').join('')+
@@ -2867,7 +2877,7 @@ function unlock(){
     if(route.arg==='set'){cfgEdit=editCfg();cfgBase=editCfg();setSec=null;edItem=null;go('set')}else go(route.arg||'panel')
   } else{i.value='';toast('Nieprawidłowy PIN kierownika')}
 }
-function saveTasks(c){return (c.tasks||[]).filter(t=>String(t.t||'').trim()).map(t=>({id:t.id,t:String(t.t).trim(),every:clampInt(t.every,1,365,7),shift:['D','N'].includes(t.shift)?t.shift:'any',photo:!!t.photo}))}
+function saveTasks(c){return (c.tasks||[]).filter(t=>String(t.t||'').trim()).map(t=>({id:t.id,t:String(t.t).replace(/\s+/g,' ').trim(),every:clampInt(t.every,1,365,7),shift:['D','N'].includes(t.shift)?t.shift:'any',photo:!!t.photo}))}
 function saveCfg(){
   const c=cfgEdit,pin=String(c.managerPin||'').trim();
   if(pin&&!/^\d{4,6}$/.test(pin)){toast('PIN kierownika: 4–6 cyfr');return}
