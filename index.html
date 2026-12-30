@@ -338,82 +338,81 @@ const DEFAULT_LISTS={
   ]
 };
 const A=(id,t,w,type,unit,min,max)=>Object.assign({id,t,type:type||'check',when:'both',w},type==='value'?{unit,min,max}:{});
-const DEFAULT_AUDIT=[
+const DEFAULT_AUDIT=[/* F-CM-001 rev. 6: numery i wagi z formularza; K = punkt krytyczny (waga 4,7); p = numer punktu, gdy punkt ma kilka pól */
   {id:'kawa',icon:'☕',t:'Kawa – wyspa / moduł kawowy',items:[
-    A('k1','1. Blat wyspy czysty, ekspres czysty z zewnątrz i wewnątrz',2,'photo'),
-    A('k2','2. Lodówka na mleko czysta, włączona, mleko min. do 1/4 pojemnika',2),
-    A('k3','3. Temp. mleka w lodówce przy ekspresie',2,'value','°C',2,5),
-    A('k3b','3. Mleko wcześniej schłodzone i odatowane na 48 h',1),
-    A('k5','5. Herbata i kawa zgodne ze standardem CM',3),
-    A('k6','6. Wszystkie ciastka w terminie przydatności',4),
-    A('k7','7. Ciastka pakowane i odatowane zgodnie z HACCP',3),
-    A('k8','8. Cenówka CM przy każdym produkcie na wyspie (1 produkt = 1 cenówka)',1),
-    A('k9','9. Witryna cukiernicza czysta, ułożona wg planogramu',2),
-    A('k10','10. Ekspres czyszczony dedykowaną chemią, zbiornik na zlewki max 3/4',2),
-    A('k11','11. Filtr wody w terminie, dodatnie wskazanie licznika',2),
-    A('k12','12. Syropy i pompki czyste, odatowane, w terminie',3),
-    A('k13','13. Kubki, przykrywki i akcesoria zgodne ze standardem CM',3)]},
+    A('r1','1. Blat wyspy kawowej czysty, ekspres czysty z zewnątrz i wewnątrz',1,'photo'),
+    A('r2','2. Lodówka na mleko czysta, włączona, mleko min. do 1/4 pojemnika',1),
+    A('r3','3. Temp. mleka przy ekspresie (mleko wcześniej schłodzone w lodówce)',1,'value','°C',2,5),
+    A('r4','4. Ciastka, syropy i mleko w terminie przydatności',1),
+    A('r5','5. Ciastka, syropy i mleko odatowane zgodnie z HACCP',1),
+    A('r6','6. Ciastka pakowane zgodnie ze standardem CM',1),
+    A('r7','7. Witryna cukiernicza czysta, ułożona wg planogramu CM',1),
+    A('r8','8. Ekspres czyszczony i konserwowany dedykowaną chemią, zgodnie z instrukcją',1),
+    A('r9','9. Filtr wody w terminie, dodatnie wskazanie licznika',1),
+    A('r10','10. Syropy i pompki czyste, zgodne ze standardem CM',1),
+    A('r11','11. Kubki, przykrywki i dodatki do napojów zgodne ze standardem CM',1)]},
   {id:'hd',icon:'🌭',t:'Gastronomia – hot dog',items:[
-    A('h14','14. Oferta kiełbasek na rollerze zgodna ze standardem CM',3,'photo'),
-    A('h15','15. Każdy rodzaj kiełbaski oznaczony metalową tabliczką',1),
-    A('h16','16. Ekspozycja na rollerze zgodna z planogramem',1),
-    A('h17','17. Roller czysty (szuflada na skropliny, boki, front, tył), bez przypaleń',2),
-    A('h17t','17. Temp. rolek (pirometr)',1,'value','°C',75,85),
-    A('h18','18. Opiekacz do bułek czysty, bez przypaleń w środku i na zewnątrz',2),
-    A('h18t','18. Temp. opiekacza',1,'value','°C',200,250),
-    A('h19','19. Moduł HD, skraplacz i szuflady czyste',1),
-    A('h20','20. Bułki i kiełbaski w terminie, właściwie przechowywane',4),
-    A('h21','21. Kiełbaski w module HD odatowane',3),
-    A('h22','22. Kiełbaski rozmrażane w warunkach chłodniczych',3),
-    A('h23','23. Bułki w module HD odatowane (2 oznaczenia godzinowe)',3),
-    A('h24','24. Bułki rozmrażane w temp. pokojowej, w oryginalnych workach',3),
-    A('h25','25. Pojemniki na bułki i kiełbaski czyste, bez starych metek, zamknięte',2),
-    A('h26','26. Wszystkie sosy w terminie',4),
-    A('h27','27. Sosy odatowane, butelki czyste, bez zaschniętego sosu i uszkodzeń',3),
-    A('h28','28. Temp. urządzenia chłodniczego HD',3,'value','°C',0,6)]},
+    A('r12','12. Każdy rodzaj eksponowanego produktu oznaczony metalową tabliczką',1),
+    A('r13','13. Ekspozycja na rollerze zgodna z aktualnym planogramem',1),
+    A('r14','14. Roller czysty (szuflada na skropliny, boki, front, tył), bez plam i przypaleń',1,'photo'),
+    A('r14t','14. Temp. rolek (pirometr)',1,'value','°C',75,85),
+    A('r15','15. Opiekacz do bułek czysty w środku i na zewnątrz, bez plam i przypaleń, czyszczony właściwymi akcesoriami',1),
+    A('r15t','15. Temp. opiekacza',1,'value','°C',200,250),
+    A('r16','16. Moduł HD, skraplacz i szuflady czyste',1),
+    A('r17','17. Bułki, kiełbaski, sosy i składniki HD w terminie przydatności',4.7),
+    A('r18','18. Bułki, kiełbaski, sosy i składniki HD odatowane zgodnie z HACCP',1),
+    A('r19','19. Kiełbaski rozmrażane i przechowywane w warunkach chłodniczych',1),
+    A('r20','20. Bułki rozmrażane i przechowywane w temp. pokojowej',1),
+    A('r21','21. Pojemniki na bułki i kiełbaski czyste, bez starych metek i uszkodzeń, zamknięte',1),
+    A('r22','22. Butelki z sosami czyste, bez uszkodzeń',1),
+    A('r23','23. Temp. urządzenia chłodniczego HD',1,'value','°C',0,6)]},
   {id:'wit',icon:'🥪',t:'Gastronomia – witryna chłodnicza',items:[
-    A('w29','29. Witryna czysta, bez kleju, światło włączone, filtr skraplacza czysty',2,'photo'),
-    A('w30','30. Cenówka przy każdym produkcie, ustawione równo, ekspozycja estetyczna',1),
-    A('w31','31. Ekspozycja zgodna z planogramem',2),
-    A('w32','32. Wszystkie produkty w witrynie w terminie',4),
-    A('w33','33. Produkty przygotowane i odatowane zgodnie ze standardem i HACCP',3),
-    A('w34','34. Produkty przygotowane / rozmrożone w zapasie na cały dzień',2),
-    A('w36','36. Temp. witryny chłodniczej',3,'value','°C',0,6)]},
-  {id:'zap',icon:'🧊',t:'Zaplecze',items:[
-    A('z37','37. Wszystkie produkty w zamrażalce w terminie',3),
-    A('z38','38. Półprodukty w lodówce (GN) w terminie i odatowane',3),
-    A('z39','39. Zlew i szafki na środki czystości czyste, chemia poukładana',1),
-    A('z40','40. Blat roboczy czysty, brak produktów prywatnych',1),
-    A('z41','41. Piec czysty w środku i na zewnątrz, łopatka i tacki czyste, bez przypaleń',3,'photo'),
-    A('z44','44. Lodówka / zamrażarka podblatowa czysta, produkty zamknięte, brak szronu',3,'photo'),
-    A('z45','45. Akcesoria do przygotowania produktów dostępne, sprawne, czyste',2)]},
-  {id:'chl',icon:'❄️',t:'Chłodnia i mroźnia',items:[
-    A('c66t','66. Temp. chłodni',2,'value','°C',0,8),
-    A('c66','66. Wszystkie produkty w chłodni w terminie',2),
-    A('c67t','67. Temp. mroźni',2,'value','°C',-21,-15),
-    A('c67','67. Wszystkie produkty w mroźni w terminie',2),
-    A('c68','68. Chłodnia i mroźnia czyste, przestrzegana zasada FIFO',2)]},
+    A('r24','24. Witryna, półki i ekspozytory czyste, bez śladów kleju, światło włączone, filtr skraplacza czysty',1,'photo'),
+    A('r25','25. Ekspozycja zgodna z aktualnym planogramem i standardem CM',1),
+    A('r26','26. Produkty w witrynie w terminie przydatności',4.7),
+    A('r27','27. Produkty w witrynie przygotowane i odatowane zgodnie z HACCP',1),
+    A('r28','28. Cenówka przy każdym produkcie, ustawiona równo, ekspozycja estetyczna',1),
+    A('r29','29. Wszystkie rodzaje produktów przygotowane / rozmrożone w zapasie na 12 h i dostępne',1),
+    A('r30','30. Temp. witryny chłodniczej',1,'value','°C',0,6)]},
+  {id:'zap',icon:'🧊',t:'Strefa zakasowa / zaplecze',items:[
+    A('r31','31. Półprodukty w lodówce (GN, opakowania) i zamrażalce podblatowej w terminie',4.7),
+    A('r32','32. Półprodukty w lodówce i zamrażalce podblatowej odatowane zgodnie z HACCP',1),
+    A('r33','33. Zlew i szafki na środki czystości czyste, środki poukładane na swoim miejscu',1),
+    A('r34','34. Blat roboczy czysty, brak produktów prywatnych',1),
+    A('r35','35. Piec czysty w środku i na zewnątrz, szyba, łopatka i tacka czyste, bez przypaleń, pod piecem i wokół czysto',1,'photo'),
+    A('r37','37. Lodówka / zamrażalka podblatowa czysta, produkty zamknięte i ułożone, brak szronu',1,'photo'),
+    A('r38','38. Akcesoria do przygotowania produktów dostępne, sprawne, czyste',1),
+    A('r39','39. Produkty w chłodni, mroźni i temp. neutralnej na zapleczu w terminie',4.7),
+    A('r40','40. Temp. chłodni',1,'value','°C',0,8),
+    A('r40m','40. Temp. mroźni',1,'value','°C',-21,-15),
+    A('r41','41. Mroźnie i chłodnie czyste, zasada FIFO, produkty zamknięte i ułożone, brak szronu',1),
+    A('r42','42. Surowce i produkty zgodne ze standardem Caffe MOYA',4.7)]},
   {id:'haccp',icon:'📋',t:'HACCP',items:[
-    A('a46','46. Karta monitorowania temperatur prowadzona na bieżąco',2),
-    A('a47','47. Karta mycia urządzeń chłodniczych i mroźniczych na bieżąco',2),
-    A('a48','48. Rejestr czyszczenia urządzeń grzewczych na bieżąco',2),
-    A('a49','49. Rejestr utrzymania czystości pomieszczeń na bieżąco',2),
-    A('a50','50. Formularz przygotowania potraw na bieżąco',2),
-    A('a51','51. Dzienna ewidencja wyłożenia parówek na grill',2),
-    A('a52','52. Dzienna ewidencja przygotowania produktów i półproduktów',2),
-    A('a53','53. Karta czystości toalety dostępna i aktualna',2),
-    A('a56','56. Sprawny pirometr i termometr bagnetowy na stacji',3),
-    A('a58','58. Środki chemiczne zgodne z wykazem, w wydzielonym miejscu',2),
-    A('a59','59. Pieczątka HACCP dostępna, kontrola dostaw zapisana na dokumentach',2),
-    A('a60','60. Towary bez etykiety jednostkowej mają etykietę z opakowania zbiorczego',3),
-    A('a61','61. Brak prywatnych produktów pracowników w lodówkach i mroźniach',1),
-    A('a62','62. Urządzenia chłodnicze, mroźnicze i gastro mają oznaczenia numeryczne',1),
-    A('a63','63. Higiena osobista zespołu (m.in. związane włosy)',1)]},
-  {id:'obs',icon:'🧾',t:'Sprzedaż i obsługa',items:[
-    A('s69','69. Aktualne karty produktowe CM dostępne za kasą',2),
-    A('s70','70. Aktualne karty operacyjne (manuale) dostępne',2),
-    A('s72','72. Produkty przygotowywane w rękawiczkach do żywności',1)]}
+    A('r43','43. Karty monitorowania temperatur urządzeń chłodniczych i mroźniczych na bieżąco',1),
+    A('r44','44. Karta stanu sanitarnego urządzeń chłodniczo-mroźniczych na bieżąco',1),
+    A('r45','45. Rejestr czyszczenia urządzeń grzewczych na bieżąco',1),
+    A('r46','46. Rejestr stanu sanitarnego pomieszczeń na bieżąco',1),
+    A('r47','47. Formularz przygotowania potraw na bieżąco',1),
+    A('r48','48. Dzienna ewidencja wyłożenia parówek na grill na bieżąco',1),
+    A('r49','49. Dzienna ewidencja przygotowania produktów i półproduktów na bieżąco',1),
+    A('r50','50. Czystość toalet sprawdzana zgodnie z HACCP (karta w toalecie)',1),
+    A('r53','53. Sprawny pirometr i termometr bagnetowy na stacji',1),
+    A('r55','55. Środki chemiczne zgodne z wykazem, w wydzielonym miejscu',1),
+    A('r56','56. Pieczątka HACCP / rejestr przyjęcia dostępne, kontrola dostaw zapisana na dokumentach, wiemy, co robić przy złej temperaturze dostawy',1),
+    A('r57','57. Towary bez etykiety jednostkowej mają etykietę z opakowania zbiorczego',1),
+    A('r58','58. Brak prywatnych produktów pracowników w lodówkach i mroźniach',1),
+    A('r59','59. Urządzenia chłodnicze, mroźnicze i gastro mają oznaczenia numeryczne',1),
+    A('r60','60. Higiena osobista zespołu (m.in. związane włosy)',1)]},
+  {id:'obs',icon:'🧾',t:'Sprzedaż i obsługa klienta',items:[
+    A('r62','62. Aktualne karty produktowe CM wydrukowane i dostępne',1),
+    A('r63','63. Aktualne karty operacyjne (manuale) wydrukowane i dostępne',1)]}
 ];
+DEFAULT_AUDIT.forEach(s=>s.items.forEach(it=>{const m=/^r(\d+)[a-z]?$/.exec(it.id);if(['14','15','40'].includes(m[1]))it.p=m[1]}));
+const AUDIT_VER=6;
+/* lista audytu do użycia: gdy zapisane ustawienia mają starszy formularz, bierzemy nowy (bez zapisywania do bazy) */
+const auditList=c=>+c.auditVer>=AUDIT_VER&&c.lists&&c.lists.audit?c.lists.audit:DEFAULT_AUDIT;
+const editCfg=()=>{const c=clone(cfg);c.lists.audit=clone(auditList(cfg));return c};
+const isK=it=>+it.w>4;/* punkt krytyczny */
 const DEFAULT_TASKS=[
   {id:'t1',t:'Mycie lodówek z napojami w środku (wg karty mycia)',every:7,shift:'N',photo:true},
   {id:'t2',t:'Odszranianie i mycie zamrażarki',every:30,shift:'N',photo:true},
@@ -435,7 +434,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='4.12',APP_DATE='29.12.2026';
+const APP_VER='4.16',APP_DATE='30.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -447,7 +446,7 @@ const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));if(SYNC_MAP[k]&&!applying){scanQ.add(SYNC_MAP[k]);setTimeout(flushScan,300)}return true}catch(e){toast('Brak miejsca w pamięci telefonu');return false}}
 };
-function defaultCfg(){return {auditOn:true,ver:4,station:'',managerPin:'',staff:[],randomPhotos:2,photoLimit:60,tapGap:2,salesPhoto:true,revoked:[],contests:[],announcements:[],regalOn:true,goals:clone(DEFAULT_GOALS),lists:Object.assign(clone(DEFAULT_LISTS),{audit:clone(DEFAULT_AUDIT)})}}
+function defaultCfg(){return {auditOn:true,auditVer:AUDIT_VER,ver:4,station:'',managerPin:'',staff:[],randomPhotos:2,photoLimit:60,tapGap:2,salesPhoto:true,revoked:[],contests:[],announcements:[],regalOn:true,goals:clone(DEFAULT_GOALS),lists:Object.assign(clone(DEFAULT_LISTS),{audit:clone(DEFAULT_AUDIT)})}}
 let cfg=LS.get('pz_cfg',null);
 if(!cfg||cfg.ver!==4){
   const old=cfg||{},old1=LS.get('pz_set',null)||{};
@@ -505,7 +504,10 @@ function auditNightFor(wk){
 }
 const auditDoneFor=nd=>hist.some(r=>r.kind==='audit'&&r.night===nd);
 function auditDue(){if(cfg.auditOn===false)return false;const nd=nightDate();if(!nd)return false;return auditNightFor(weekKey(nd))===nd&&!auditDoneFor(nd)}
-function auditScore(r){let ok=0,all=0,bad=0;eachItem(r,(s,it,k,v)=>{const w=it.w||1;if(v&&v.s==='ok'){ok+=w;all+=w}else if(v&&v.s==='bad'){all+=w;bad++}});return{pct:all?Math.round(ok/all*1000)/10:0,ok,all,bad}}
+/* punkt z kilkoma polami (p) jest zaliczony, gdy wszystkie jego pola są OK; dwa punkty krytyczne na NIE = najwyżej 88% (jak w formularzu) */
+function auditPts(r,its,sid){const G={};its.forEach(it=>{const v=(r.items||{})[sid+'.'+it.id];if(!v||(v.s!=='ok'&&v.s!=='bad'))return;const g=it.p?'p'+it.p:it.id,o=G[g]||(G[g]={w:+it.w||1,ok:true,k:isK(it)});if(v.s==='bad')o.ok=false});return Object.values(G)}
+function auditScore(r){let ok=0,all=0,bad=0,kb=0;secsOf(r).forEach(s=>auditPts(r,visItems(r,s),s.id).forEach(o=>{all+=o.w;if(o.ok)ok+=o.w;else{bad++;if(o.k)kb++}}));
+  let pct=all?Math.round(ok/all*1000)/10:0;if(kb>=2&&pct>=89)pct=88;const R=x=>Math.round(x*10)/10;return{pct,ok:R(ok),all:R(all),bad,kb}}
 let tst=LS.get('pz_tstate',{last:{},assign:{},pending:{}});
 const saveTst=()=>LS.set('pz_tstate',tst);
 function shiftKeyAt(t){const d=new Date(t),h=d.getHours();if(h>=SH0()&&h<SH0()+12)return dstr(d)+'D';if(h>=SH0()+12)return dstr(d)+'N';const y=new Date(d);y.setDate(y.getDate()-1);return dstr(y)+'N'}
@@ -924,7 +926,7 @@ function whyHTML(n){
     ()=>'<div class="pi">Zwykle na takich zmianach: <b>'+f1(w.usual)+' szt.</b> · tutaj: <b>'+f1(w.per)+' szt.</b> <span class="mut small">('+w.n+' zm.)</span></div>'+li(Object.entries(w.it).sort((a,b)=>b[1]-a[1]).map(([id,v])=>esc(X.names[id]||'produkt')+': <b>'+v+' szt.</b> <span class="mut small">· '+f1(v/w.n)+' na zmianę</span>'),'Bez strat.')+'<div class="mut small">Straty wpisujecie na całą zmianę, więc liczą się obu osobom.</div>',
     ()=>li(cfg.goals.map(g=>{const a=sl.sold[g.id]||0,b=sl.goal[g.id]||0;return esc(g.name)+': <b>'+a+' / '+b+' szt.</b>'+(b?' <span class="mut small">· '+Math.round(a/b*100)+'%</span>':'')}),'Brak produktów celu.'),
     ()=>'<div class="pi">Średnio na stacji: <b>'+f1(X.avg)+'</b> na zmianę · tutaj: <b>'+x.v[2].t+'</b></div>'+li(errs.map(o=>'<b>'+o.n+'×</b> '+esc(o.t)+' <span class="mut small">· '+esc(o.sec)+'</span>'+(o.mm?'<br><span class="small" style="color:var(--bad)">'+o.mm+'× przy zdaniu było zaznaczone OK</span>':'')),'Następna zmiana nic nie zgłosiła.')+'<div class="mut small">Co zgłosiła następna zmiana. Liczy się obu osobom ze zmiany.</div>',
-    ()=>'<div class="pi"><b>'+esc(X.K[n].why)+'</b></div>'+(X.K[n].min==null?'':'<div class="pi">Średni czas listy: <b>'+f1(X.K[n].min)+' min</b> · zwykle na takich listach: <b>'+f1(X.K[n].usual)+' min</b></div>')+(X.K[n].late?'<div class="pi">📷 Zdjęcia kontrolne zrobione za późno: <b>'+X.K[n].late+'</b></div>':'')+li(Object.entries(F).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>'<b>'+v+'×</b> '+esc(k)),'Brak szczegółów o punktach.')+(Object.keys(F).length?'<div class="mut small">Punkty najczęściej zaznaczane za szybko po poprzednim. To temat do rozmowy, nie dowód.</div>':'')];
+    ()=>'<div class="pi"><b>'+esc(X.K[n].why)+'</b></div>'+(X.K[n].min==null?'':'<div class="pi">Średni czas listy: <b>'+f1(X.K[n].min)+' min</b> · zwykle na takich listach: <b>'+f1(X.K[n].usual)+' min</b></div>'+(benchOf('start')||benchOf('end')?'<div class="pi">Twój czas: przyjęcie <b>'+(benchOf('start')?benchOf('start')+' min':'–')+'</b> · zdanie <b>'+(benchOf('end')?benchOf('end')+' min':'–')+'</b></div>':''))+(X.K[n].late?'<div class="pi">📷 Zdjęcia kontrolne zrobione za późno: <b>'+X.K[n].late+'</b></div>':'')+li(Object.entries(F).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>'<b>'+v+'×</b> '+esc(k)),'Brak szczegółów o punktach.')+(Object.keys(F).length?'<div class="mut small">Punkty najczęściej zaznaczane za szybko po poprzednim. To temat do rozmowy, nie dowód.</div>':'')];
   return '<div class="card" id="why"><h2>🧭 Skąd ta ocena – 30 dni</h2>'+WHO_TOP.map((t,i)=>{const y=x.v[i];if(!y)return '';const c=LVC[y.lv];
     return '<details class="pacc"'+(whoOpen===i?' open':'')+'><summary>'+t[0]+' <b>'+t[1].charAt(0).toUpperCase()+t[1].slice(1)+'</b><span class="badge" style="background:'+c[0]+';color:'+c[1]+';margin-left:8px">'+y.t+(i===0?' szt./zm.':i===2?' na zmianę':i===3?' na listę'+(y.t2?' · '+y.t2:''):'')+'</span>'+(y.lv?'':'<span class="mut small" style="margin-left:6px">za mało zmian</span>')+'</summary>'+body[i]()+'</details>'}).join('')+'</div>';
 }
@@ -941,7 +943,7 @@ function newDraft(kind){
   const h=new Date().getHours();
   const w=kind==='audit'?null:winFor(kind,Date.now());
   const shift=kind==='audit'?'N':w?w.shift:kind==='start'?((h>=4&&h<16)?'D':'N'):(h>=12?'D':'N');
-  const sections=clone(cfg.lists[kind]);
+  const sections=clone(kind==='audit'?auditList(cfg):cfg.lists[kind]);
   const pool=[];sections.forEach(s=>s.items.forEach(it=>{if(it.type==='check'&&(!it.when||it.when==='both'))pool.push(s.id+'.'+it.id)}));
   const rnd=[],n=Math.min(cfg.randomPhotos|0,pool.length);
   while(rnd.length<n)rnd.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
@@ -1008,7 +1010,7 @@ function reportText(r){
   if(start&&r.done){L.push('Przejęte od: '+((r.prevPeople||[]).join(', ')||'—'));L.push(r.prevEndId?'Zdanie zmiany poprzedniej zmiany: '+hm(r.prevEndAt)+' ✔':'⚠️ Poprzednia zmiana nie wypełniła checklisty zdania zmiany')}
   const st=stats(r),sp=speed(r);
   L.push('');
-  if(aud){const sc=auditScore(r);L.push('📊 *Wynik: '+String(sc.pct).replace('.',',')+'%* ('+sc.ok+'/'+sc.all+' pkt wagowych)'+(sc.bad?'   ❗ Niespełnione: '+sc.bad:''))}
+  if(aud){const sc=auditScore(r);L.push('📊 *Wynik: '+String(sc.pct).replace('.',',')+'%* ('+String(sc.ok).replace('.',',')+'/'+String(sc.all).replace('.',',')+' pkt wagowych)'+(sc.bad?'   ❗ Niespełnione: '+sc.bad:''))}
   else L.push((st.bad?'❗ '+(start?'Zastane problemy':'Problemy')+': '+st.bad+'   ':'')+'✅ OK: '+st.ok+'/'+st.total+(st.none?'   ⚪ Niesprawdzone: '+st.none:''));
   L.push('⏱ Faktyczny czas: '+sp.mins+' min   📷 Zdjęcia kontrolne: '+ctrlPhotos(r));
   if(sp.openM-sp.mins>=5)L.push('   Lista otwarta '+sp.openM+' min'+(sp.firstM>=3?' · pierwszy punkt po '+sp.firstM+' min':'')+(sp.pauses?' · przerwy: '+sp.pauses+' ('+sp.pauseM+' min)':''));
@@ -1195,6 +1197,7 @@ function rowHTML(d,s,it){
   let tag='';
   if(type==='photo')tag='<br><span class="tag">📷 '+((it.minPh||1)>1?'wymagane zdjęcia (min '+it.minPh+')':'wymagane zdjęcie')+'</span>';
   if(rnd&&v.s==='req')tag='<br><span class="tag">📷 zrób zdjęcie</span>';
+  if(d.kind==='audit'&&isK(it))tag+='<br><span class="small" style="color:#b42318;font-weight:700">⛔ punkt krytyczny</span>';
   if(it.when==='D'||it.when==='N')tag+='<br><span class="mut small">'+(it.when==='D'?'☀️ tylko zmiana dzienna':'🌙 tylko zmiana nocna')+'</span>';
   let h='<div class="row" data-row="'+k+'"><div class="lbl">'+esc(it.t)+(it.ref?' <button class="chip" style="padding:2px 9px;font-size:12px" data-act="ref" data-id="'+it.ref+'">ⓘ wzór</button>':'')+tag+(type==='value'&&rangeTxt(it)?'<br><span class="mut small">norma: '+esc(rangeTxt(it))+' '+esc(it.unit||'')+(it.max!=null&&it.max<0?' · wpisz samą liczbę, minus doda się sam':'')+'</span>':'')+'</div>';
   if(type==='value'){
@@ -1208,7 +1211,7 @@ function rowHTML(d,s,it){
   }
   h+='</div>';
   if(v.s==='ok'&&(v.photos||[]).length){const need=it.minPh||1,np=v.photos.length;h+='<div class="okph">'+(type==='photo'&&need>1?('<div class="small" style="margin:2px 0 6px;color:'+(np<need?'var(--bad)':'var(--mut)')+'">Zdjęcia: '+np+' z '+need+(np<need?' – dodaj jeszcze':' ✓')+'</div>'):'')+photosHTML(v.photos,k,true,'addph',true)+'</div>';}
-  if(v.s==='bad')h+='<div class="prob">'+(v.auto?'<div class="small"><b>Poza normą</b> – opisz, co zrobiono</div>':'')+
+  if(v.s==='bad')h+='<div class="prob">'+(d.kind==='audit'&&isK(it)?'<div class="small" style="margin-bottom:6px"><b>Od razu wycofaj ten produkt ze sprzedaży</b> i daj znać kierownikowi.</div>':'')+(v.auto?'<div class="small"><b>Poza normą</b> – opisz, co zrobiono</div>':'')+
     '<textarea data-in="note" data-k="'+k+'" rows="2" placeholder="Co jest nie tak? Co zrobiono / komu zgłoszono?">'+esc(v.note)+'</textarea>'+photosHTML(v.photos||[],k,true)+'</div>';
   return h;
 }
@@ -1256,7 +1259,7 @@ function peopleHTML(){
   const {cur,prv}=draftCrew(d);
   const sel=f=>{const pri=f.startsWith('from')?prv:cur,lst=pri.filter(n=>cfg.staff.includes(n)).concat(cfg.staff.filter(n=>!pri.includes(n)));
     return '<select data-sel="'+f+'"><option value="">— wybierz —</option>'+lst.map(n=>'<option value="'+esc(n)+'"'+(d[f]===n?' selected':'')+'>'+(pri.includes(n)?'📅 ':'')+esc(n)+'</option>').join('')+'</select>'};
-  return '<div class="card" id="who"><h2>'+(d.kind==='start'?'▶ Przyjęcie zmiany':d.kind==='audit'?'🔍 Audyt Caffe MOYA':'⏹ Zdanie zmiany')+'</h2>'+(d.kind==='audit'?'<div class="mut small" style="margin-bottom:8px">Pełny audyt wg formularza F-CM-001. Do pomiarów użyj pirometru i termometru bagnetowego.</div>':'')+'<div class="seg">'+
+  return '<div class="card" id="who"><h2>'+(d.kind==='start'?'▶ Przyjęcie zmiany':d.kind==='audit'?'🔍 Audyt Caffe MOYA':'⏹ Zdanie zmiany')+'</h2>'+(d.kind==='audit'?'<div class="mut small" style="margin-bottom:8px">Pełny audyt wg formularza F-CM-001 rev. 6. Do pomiarów użyj pirometru i termometru bagnetowego.</div>':'')+'<div class="seg">'+
     (d.kind!=='audit'&&!d.mgrStart?'<div class="segb on" style="text-align:center">'+shiftName(d.shift)+'</div>':[['D',shiftName('D')],['N',shiftName('N')]].map(([k,l])=>'<button class="segb'+(d.shift===k?' on':'')+'" data-act="shift" data-v="'+k+'">'+l+'</button>').join(''))+'</div>'+
     (d.drawn&&!d.manualPeople?
       '<div class="pi" style="margin-top:10px;border:0;background:var(--bg);border-radius:12px;padding:12px"><div class="mut small">🎲 Wylosowano – checklistę wypełnia</div><div style="font-size:22px;font-weight:700;margin:2px 0">'+esc(d.drawn)+'</div><div class="small">'+(d.kind==='start'?'przejmujesz od <b>'+esc([d.from1,d.from2,d.from3].filter(Boolean).join(', ')||'—')+'</b> · ':'')+'partner <b>'+esc([d.partner,d.third].filter(Boolean).join(', ')||'—')+'</b>'+nextTxt(d)+'</div>'+(d.kind==='start'&&!d.from1?'<label class="fld" style="margin-top:8px">Przejmuję zmianę od'+sel('from1')+'</label><label class="fld">Przejmuję zmianę od (druga osoba)'+sel('from2')+'</label>'+(d.from3||prv.length>2?'<label class="fld">Przejmuję zmianę od (trzecia osoba)'+sel('from3')+'</label>':''):'')+'<div class="mut small" style="margin-top:6px">Losowanie dba o to, żeby wszyscy wypełniali listy po równo.'+(d.kind==='end'?' Zdanie zmiany robi zwykle osoba, która nie robiła przyjęcia.':'')+'</div></div>'+
@@ -1273,9 +1276,16 @@ function peopleHTML(){
       :'<button class="btn ghost sm" data-act="add3">＋ Trzecia osoba na zmianie</button>'))+'</div>';
 }
 
+/* pola tekstowe dla następnej zmiany – te same w prawdziwej i w próbnej liście */
+function nextCard(d){
+  return '<div class="card"><h2>📋 Dla następnej zmiany</h2>'+
+      '<div class="lab">🔧 Awarie i zgłoszenia</div><textarea data-in="awarie" rows="2" placeholder="Co nie działa, komu zgłoszone, nr zgłoszenia">'+esc(d.awarie)+'</textarea>'+
+      '<div class="lab">🙋 Klienci</div><textarea data-in="klienci" rows="2" placeholder="Reklamacje, MOYA firma (karty flotowe), Super MOYA, zamówienia">'+esc(d.klienci)+'</textarea>'+
+      '<div class="lab">📝 Sprawy do załatwienia i braki</div><div class="mut small" style="margin:-2px 0 6px">Np. kończy się chemia (płyn do podłóg, do szyb, do ekspresu), worki na śmieci, rękawiczki, ręczniki, papier toaletowy, mydło, kubki i wieczka, rolki do kasy i terminala. Też: co dokończyć, na co uważać.</div><textarea data-in="notatka" rows="3" placeholder="Np. brak płynu do szyb, zostały 2 rolki papieru, dokończyć układanie dostawy napojów">'+esc(d.notatka)+'</textarea></div>';
+}
 function formHTML(){
   const d=draft;let h='';
-  if(d.practice){h+='<div class="card" style="border-left:6px solid #7c5cff"><h2>🧪 Checklista próbna</h2><div class="small">'+KIND[d.kind]+' · <b>nic nie zapisuje się w raportach</b>, statystykach ani w bazie. Zdjęcia nie są wysyłane i znikają po zakończeniu.</div><button class="btn ghost sm" style="margin-top:10px" data-act="discard">Przerwij próbę</button></div>';for(const x of d.sections)h+=sectionHTML(d,x);return h+'<div class="card"><h2>📝 Uwagi</h2><textarea data-in="uwagi" rows="2" placeholder="Opcjonalnie">'+esc(d.uwagi)+'</textarea></div>'}
+  if(d.practice){h+='<div class="card" style="border-left:6px solid #7c5cff"><h2>🧪 Checklista próbna</h2><div class="small">'+KIND[d.kind]+' · <b>nic nie zapisuje się w raportach</b>, statystykach ani w bazie. Zdjęcia nie są wysyłane i znikają po zakończeniu.</div><button class="btn ghost sm" style="margin-top:10px" data-act="discard">Przerwij próbę</button></div>';for(const x of d.sections)h+=sectionHTML(d,x);return h+(d.kind==='end'?nextCard(d):'<div class="card"><h2>📝 Uwagi</h2><textarea data-in="uwagi" rows="2" placeholder="Opcjonalnie">'+esc(d.uwagi)+'</textarea></div>')}
   if(!cfg.staff.length)return '<div class="card warn"><h2>👥 Brak pracowników</h2><div class="small">Kierownik musi dodać pracowników w ⚙️ Ustawieniach.</div></div>';
   h+=funBanner(d);
   h+=peopleHTML();
@@ -1308,10 +1318,7 @@ function formHTML(){
     }
     if((d.wasteItems||[]).length)h+='<div class="card" id="waste"><h2>🗑️ Straty gastro na zmianie</h2><div class="mut small">Ile sztuk poszło do kosza / w straty (0 jeśli nic).</div>'+
       d.wasteItems.map(w=>'<div class="row"><div class="lbl">'+esc(w.name)+'</div><div class="val"><input type="text" inputmode="numeric" data-waste="'+w.id+'" value="'+esc((d.waste||{})[w.id])+'" placeholder="0"><span>szt.</span></div></div>').join('')+'</div>';
-    h+='<div class="card"><h2>📋 Dla następnej zmiany</h2>'+
-      '<div class="lab">🔧 Awarie i zgłoszenia</div><textarea data-in="awarie" rows="2" placeholder="Co nie działa, komu zgłoszone, nr zgłoszenia">'+esc(d.awarie)+'</textarea>'+
-      '<div class="lab">🙋 Klienci</div><textarea data-in="klienci" rows="2" placeholder="Reklamacje, MOYA firma (karty flotowe), Super MOYA, zamówienia">'+esc(d.klienci)+'</textarea>'+
-      '<div class="lab">📝 Sprawy do załatwienia i braki</div><div class="mut small" style="margin:-2px 0 6px">Np. kończy się chemia (płyn do podłóg, do szyb, do ekspresu), worki na śmieci, rękawiczki, ręczniki, papier toaletowy, mydło, kubki i wieczka, rolki do kasy i terminala. Też: co dokończyć, na co uważać.</div><textarea data-in="notatka" rows="3" placeholder="Np. brak płynu do szyb, zostały 2 rolki papieru, dokończyć układanie dostawy napojów">'+esc(d.notatka)+'</textarea></div>';
+    h+=nextCard(d);
   } else {
     h+='<div class="card"><h2>📝 Uwagi</h2><textarea data-in="uwagi" rows="2" placeholder="Opcjonalnie">'+esc(d.uwagi)+'</textarea></div>';
   }
@@ -1322,7 +1329,7 @@ function formHTML(){
 
 function itemRowHTML(r,s,it,k,v,mm){
   const st=v&&v.s==='ok'?'ok':v&&v.s==='bad'?'bad':'';
-  let x='<div class="ir"><span class="s '+st+'">'+(st==='ok'?'✓':st==='bad'?'!':'–')+'</span><div class="b"><div>'+esc(it.t)+(r.kind==='audit'&&it.w?' <span class="mut small">(waga '+it.w+')</span>':'')+'</div>';
+  let x='<div class="ir"><span class="s '+st+'">'+(st==='ok'?'✓':st==='bad'?'!':'–')+'</span><div class="b"><div>'+esc(it.t)+(r.kind==='audit'&&it.w?' <span class="mut small">(waga '+String(it.w).replace('.',',')+(isK(it)?', krytyczny':'')+')</span>':'')+'</div>';
   if(v&&v.val!=null&&v.val!=='')x+='<div class="n">Odczyt: <b>'+esc(v.val)+' '+esc(it.unit||'')+'</b>'+(rangeTxt(it)?' <span class="mut">(norma '+esc(rangeTxt(it))+')</span>':'')+'</div>';
   if(v&&v.s==='bad'&&v.note&&v.note.trim())x+='<div class="n">💬 '+esc(v.note.trim())+'</div>';
   if(mm&&mm.includes(k))x+='<div class="n" style="color:var(--bad)">🔴 Niezgodność – poprzednia zmiana zaznaczyła OK</div>';
@@ -1331,7 +1338,7 @@ function itemRowHTML(r,s,it,k,v,mm){
   return x+'</div></div>';
 }
 function detailHTML(r){
-  const n=allPhotos(r).length,aud=r.kind==='audit',start=r.kind==='start',st=stats(r),sp=speed(r),mv=moveInfo(r),is=repIssues(r),mm=mismatches(r);
+  const n=allPhotos(r).length,aud=r.kind==='audit',start=r.kind==='start',st=stats(r),sp=speed(r),mv=moveInfo(r),is=repIssues(r).concat(benchIssue(r)),bn=benchOf(r.kind),mm=mismatches(r);
   const kp=(t,c)=>'<span class="kp'+(c?' '+c:'')+'">'+t+'</span>';
   const sg=r.kind==='end'?shiftGoals(r):null;
   let h='<div class="card"><h2>'+(aud?'🔍 Audyt Caffe MOYA':start?'▶ Przyjęcie zmiany':'⏹ Zdanie zmiany')+(r.abandoned?' ⛔':'')+'</h2>'+
@@ -1339,9 +1346,9 @@ function detailHTML(r){
     '<div style="margin-top:6px">👤 <b>'+esc(r.filler||'—')+'</b>'+(r.partner?' + '+esc(r.partner):'')+(r.third?' + '+esc(r.third):'')+'</div>'+
     (r.kind==='end'&&(r.nextPeople||[]).length?'<div class="mut small">Zdane dla: '+esc(r.nextPeople.join(', '))+'</div>':'')+
     (start?'<div class="mut small">Przejęte od: '+esc((r.prevPeople||[]).join(', ')||'—')+(r.prevEndId?' · zdanie zmiany o '+hm(r.prevEndAt)+' ✔':'')+'</div>':'');
-  if(aud){const sc=auditScore(r);h+='<div class="score" style="color:'+(sc.pct>=90?'var(--ok)':sc.pct>=80?'#b77900':'var(--bad)')+'">'+String(sc.pct).replace('.',',')+'% <small>'+sc.ok+'/'+sc.all+' pkt wagowych</small></div>'}
+  if(aud){const sc=auditScore(r);h+='<div class="score" style="color:'+(sc.pct>=89?'var(--ok)':sc.pct>=80?'#b77900':'var(--bad)')+'">'+String(sc.pct).replace('.',',')+'% <small>'+String(sc.ok).replace('.',',')+'/'+String(sc.all).replace('.',',')+' pkt wagowych</small></div>'}
   h+='<div class="kps">'+(aud?'':kp('✅ '+st.ok+'/'+st.total,'ok'))+(st.bad?kp('❗ '+st.bad+(aud?' niespełnione':' '+plural(st.bad,'problem','problemy','problemów')+(start?' zastane':'')),'bad'):'')+(st.none?kp('⚪ '+st.none+' niesprawdzone','w'):'')+
-    kp('⏱ '+sp.mins+' min'+(sp.openM-sp.mins>=5?' <span style="font-weight:400">(otwarta '+sp.openM+')</span>':''))+(mv&&!mv.none?kp('🚶 ~'+mv.m+' m'):'')+(sg&&sg.avg!=null?kp('🎯 cel '+sg.avg+'%',sg.avg>=100?'ok':sg.avg<80?'bad':'w'):'')+(n?kp('📷 '+n):'')+'</div></div>';
+    kp('⏱ '+sp.mins+' min'+(sp.openM-sp.mins>=5?' <span style="font-weight:400">(otwarta '+sp.openM+')</span>':'')+(bn?' <span style="font-weight:400">· Twój '+bn+' min</span>':''))+(mv&&!mv.none?kp('🚶 ~'+mv.m+' m'):'')+(sg&&sg.avg!=null?kp('🎯 cel '+sg.avg+'%',sg.avg>=100?'ok':sg.avg<80?'bad':'w'):'')+(n?kp('📷 '+n):'')+'</div></div>';
   /* kontrola */
   h+='<div class="card'+(is.some(x=>x.p===1)?' warn':'')+'"><h2>'+(is.length?'⚠️ Do sprawdzenia':'✅ Bez uwag kontrolnych')+'</h2>'+
     (is.length?is.map(x=>'<div class="ctl p'+x.p+'">'+esc(x.t)+'</div>').join(''):'<div class="mut small">Brak szybkiego klikania, spóźnionych zdjęć i niezgodności.</div>');
@@ -1355,7 +1362,7 @@ function detailHTML(r){
   /* cała checklista / audyt po sekcjach */
   h+='<div class="card"><h2>📋 '+(aud?'Wypełniony audyt':'Cała checklista')+'</h2><div class="mut small">Kliknij sekcję, żeby rozwinąć.</div>';
   for(const s of secsOf(r)){const its=visItems(r,s);if(!its.length)continue;
-    let ok=0,bad=0,w=0,wo=0;its.forEach(it=>{const v=r.items[s.id+'.'+it.id];const ww=it.w||1;if(v&&v.s==='ok'){ok++;w+=ww;wo+=ww}else if(v&&v.s==='bad'){bad++;w+=ww}});
+    let ok=0,bad=0,w=0,wo=0;its.forEach(it=>{const v=r.items[s.id+'.'+it.id];if(v&&v.s==='ok')ok++;else if(v&&v.s==='bad')bad++});if(aud)auditPts(r,its,s.id).forEach(o=>{w+=o.w;if(o.ok)wo+=o.w});
     const right=aud?(w?Math.round(wo/w*100)+'%':'–'):ok+'/'+its.length;
     h+='<details class="dsec"><summary><span>'+esc(s.icon||'')+' '+esc(s.t)+'</span><span'+(bad?' style="color:var(--bad)"':'')+'>'+(bad?'❗'+bad+' · ':'')+right+'</span></summary><div>'+
       its.map(it=>itemRowHTML(r,s,it,s.id+'.'+it.id,r.items[s.id+'.'+it.id],mm)).join('')+'</div></details>';
@@ -1390,7 +1397,7 @@ function histHTML(){
   if(!hist.length)return '<div class="card mut">Brak zapisanych checklist.</div>';
   return hist.map(r=>{const st=stats(r),sp=speed(r),mvi=moveInfo(r),warn=(r.blocked||0)+lateCount(r)+mismatches(r).length+(sp.flag?1:0)+(r.lateFinish?1:0)+(r.abandoned?1:0)+(mvi?mvi.flags.length:0);
     return '<button class="hi" data-act="open" data-id="'+r.id+'"><span class="ic">'+(r.kind==='end'?'⏹':r.kind==='audit'?'🔍':'▶')+'<br>'+(r.shift==='D'?'☀️':'🌙')+'</span><span class="t"><b>'+KIND[r.kind]+(r.abandoned?' ⛔ nieukończona':'')+'</b> · '+fmt(r.done)+'<br><span class="mut small">'+esc(people(r).join(', '))+' · '+sp.mins+' min</span></span>'+
-      (warn?'<span class="badge w">⚠️ '+warn+'</span>':'')+(r.kind==='audit'?'<span class="badge'+(auditScore(r).pct<90?' b':'')+'">'+String(auditScore(r).pct).replace('.',',')+'%</span>':st.bad?'<span class="badge b">❗ '+st.bad+'</span>':'<span class="badge">✅</span>')+'</button>'}).join('')+
+      (warn?'<span class="badge w">⚠️ '+warn+'</span>':'')+(r.kind==='audit'?'<span class="badge'+(auditScore(r).pct<89?' b':'')+'">'+String(auditScore(r).pct).replace('.',',')+'%</span>':st.bad?'<span class="badge b">❗ '+st.bad+'</span>':'<span class="badge">✅</span>')+'</button>'}).join('')+
     '<div class="mut small" style="text-align:center;margin-top:8px">Zdjęcia: '+KEEP_PHOTOS_DAYS+' dni · checklisty: ostatnie '+KEEP_REPORTS+'</div>';
 }
 
@@ -1660,7 +1667,7 @@ function auditMgrHTML(){
     const rep=hist.filter(r=>r.kind==='audit'&&weekKey(r.night||dstr(new Date(r.done)))===wk);
     const end=new Date(wk+'T12:00');end.setDate(end.getDate()+6);
     let st;
-    if(rep.length)st=rep.map(r=>'<span class="badge'+(auditScore(r).pct<90?' b':'')+'">'+String(auditScore(r).pct).replace('.',',')+'%</span> '+esc(people(r).join(', '))+' · <button class="chip" style="padding:4px 10px;font-size:13px" data-act="open" data-id="'+r.id+'">raport</button>').join('<br>');
+    if(rep.length)st=rep.map(r=>'<span class="badge'+(auditScore(r).pct<89?' b':'')+'">'+String(auditScore(r).pct).replace('.',',')+'%</span> '+esc(people(r).join(', '))+' · <button class="chip" style="padding:4px 10px;font-size:13px" data-act="open" data-id="'+r.id+'">raport</button>').join('<br>');
     else if(!a)st='<span class="mut">—</span>';
     else if(a.night>=now)st='⏳ zaplanowany: '+fmtD(a.night)+' (noc)';
     else st='<b style="color:var(--bad)">❌ niewykonany ('+fmtD(a.night)+')</b>';
@@ -1756,7 +1763,7 @@ function repIssues(r){
   const o=[],add=(p,t)=>o.push({p,t});
   eachItem(r,(s,it,k,v)=>{if(it.type==='value'&&v&&v.s==='bad'&&v.val!=null&&v.val!=='')add(1,(it.id==='roznica'?'💰 ':'🌡️ ')+it.t+': '+v.val+' '+(it.unit||'')+(rangeTxt(it)?' (norma '+rangeTxt(it)+')':''))});
   if(r.abandoned)add(1,'⛔ Checklista nieukończona'+(r.autoClosed?' – zamknięta automatycznie '+hm(r.done)+(r.allChecked?' (punkty zaznaczone, brak „Zakończ”)':''):' (porzucona)'));
-  if(r.kind==='audit'){const sc=auditScore(r);if(sc.pct<90)add(sc.pct<80?1:2,'🔍 Wynik audytu: '+String(sc.pct).replace('.',',')+'%')}
+  if(r.kind==='audit'){const sc=auditScore(r);if(sc.pct<89)add(sc.pct<80?1:2,'🔍 Wynik audytu: '+String(sc.pct).replace('.',',')+'% (próg 89%)');eachItem(r,(s,it,k,v)=>{if(isK(it)&&v&&v.s==='bad')add(1,'⛔ Punkt krytyczny audytu: '+it.t+(v.note?' – '+v.note:''))})}
   const mm=mismatches(r);if(mm.length)add(2,'🔴 Niezgodności: '+mm.length+' – poprzednia zmiana zaznaczyła OK, a stan był zły');
   const lc=lateCount(r);if(lc)add(2,'⏳ Zdjęcia kontrolne za późno: '+lc);
   const sp=speed(r);if(r.blocked)add(2,'🚫 Przeklikiwanie: '+r.blocked+' '+plural(r.blocked,'zaznaczenie','zaznaczenia','zaznaczeń'));else if(sp.flag)add(2,'⚠️ Szybkie zaznaczanie: '+sp.fast+' pkt');
@@ -1811,7 +1818,7 @@ function dDetailHTML(r){
     (r.kind==='start'&&(r.from1||r.from2||r.from3)?'<div class="mut small">Przejęte od: '+esc([r.from1,r.from2,r.from3].filter(Boolean).join(', '))+'</div>':'')+
     ((r.nextPeople||[]).length?'<div class="mut small">Zdane dla: '+esc(r.nextPeople.join(', '))+'</div>':'')+
     (r.abandoned?'<div class="small" style="margin-top:6px;color:#b77900">Lista nie została dokończona w czasie.</div>':'')+'</div>';
-  if(r.kind==='audit'){const sc=auditScore(r);h+='<div class="card" style="text-align:center"><div class="mut small">Wynik audytu Caffe MOYA</div><div class="score" style="color:'+(sc.pct>=90?'var(--ok)':sc.pct>=80?'#b77900':'var(--bad)')+'">'+String(sc.pct).replace('.',',')+'%</div></div>'}
+  if(r.kind==='audit'){const sc=auditScore(r);h+='<div class="card" style="text-align:center"><div class="mut small">Wynik audytu Caffe MOYA</div><div class="score" style="color:'+(sc.pct>=89?'var(--ok)':sc.pct>=80?'#b77900':'var(--bad)')+'">'+String(sc.pct).replace('.',',')+'%</div></div>'}
   h+='<div class="card"><h2>❗ Zgłoszone problemy<span class="cnt">'+I.bad.length+'</span></h2>'+(I.bad.length?I.bad.map(x=>'<div class="pi"><span class="mut small">'+esc((x.s.icon||'')+' '+x.s.t)+'</span><br><b>'+esc(x.it.t)+'</b>'+(x.v.val!=null&&x.v.val!==''?' – <b>'+esc(x.v.val)+' '+esc(x.it.unit||'')+'</b>':'')+(x.v.note?'<br>'+esc(x.v.note):'')+'</div>').join(''):'<div class="mut small">Brak – wszystko w porządku ✓</div>')+
     '<div class="mut small" style="margin-top:8px">Punktów sprawdzonych: '+all+'</div></div>';
   const ov=I.vals.filter(x=>x.v.s!=='bad');
@@ -2438,9 +2445,9 @@ const SET_TOOLS=['auditmgr','devs','practice','taskmgr'];/* ekrany otwierane z U
 function setTools(){
   const wkA=weekKey(nightDate()||todayStr()),a=audits[wkA],aTxt=cfg.auditOn===false?'Wyłączone':a?(auditDoneFor(a.night)?'Ten tydzień: wykonany':'Ten tydzień: noc '+fmtD(a.night).slice(0,5)):'Jeszcze nie wylosowany';
   const nm=new Set(Object.values(devs).map(d=>d&&d.name)),n=cfg.staff.filter(x=>nm.has(x)).length;
-  return [['auditmgr','☕','Audyty Caffe MOYA',aTxt],['devs','📱','Aplikacja u pracowników',n+' z '+cfg.staff.length+' ma aplikację'],['practice','🧪','Checklista próbna','Nie zapisuje się w raportach']];
+  return [['auditmgr','☕','Audyty Caffe MOYA',aTxt],['devs','📱','Aplikacja u pracowników',n+' z '+cfg.staff.length+' ma aplikację'],['practice','🧪','Checklista próbna',benchOf('start')||benchOf('end')?'Twój czas: przyjęcie '+(benchOf('start')?benchOf('start')+' min':'–')+' · zdanie '+(benchOf('end')?benchOf('end')+' min':'–'):'Twój czas jako odniesienie w raportach']];
 }
-function openSet(sec){cfgEdit=clone(cfg);cfgBase=clone(cfg);setSec=sec||null;edItem=null;go('set')}
+function openSet(sec){cfgEdit=editCfg();cfgBase=editCfg();setSec=sec||null;edItem=null;go('set')}
 function setMenuHTML(){
   const c=cfgEdit,dirty=JSON.stringify(cfgEdit)!==JSON.stringify(cfgBase);
   return (dirty?'<div class="card warn small">✏️ Masz niezapisane zmiany – kliknij <b>💾 Zapisz ustawienia</b> na dole.</div>':'')+
@@ -2684,6 +2691,10 @@ function pdfBtn(){return '<button class="btn ghost noprint" data-act="pdf">📄 
 function doPdf(){document.querySelectorAll('details').forEach(d=>{if(!d.closest('.noprint'))d.open=true});setTimeout(()=>window.print(),150)}
 let practiceRes=null;
 function needDate(){const i=$('#e-date'),m=$('#e-dmsg');if(m)m.style.display='block';if(i){i.style.borderColor='var(--bad)';i.style.boxShadow='0 0 0 3px rgba(220,38,38,.2)';i.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>{try{i.focus();if(i.showPicker)i.showPicker()}catch(e){}},300)}}
+/* ===== czas kierownika jako odniesienie w raportach (średnia z 3 ostatnich zapisanych list) ===== */
+const benchL=k=>((cfg.bench||{})[k]||[]).filter(x=>x&&x.m>0);
+const benchOf=k=>{const L=benchL(k);return L.length?Math.round(L.reduce((a,x)=>a+x.m,0)/L.length):null};
+const benchIssue=r=>{const b=r.practice||r.abandoned?null:benchOf(r.kind),m=speed(r).mins;return b&&m>0&&m<b/2?[{p:2,t:'⏱ Krótki czas: '+m+' min (Twój czas: '+b+' min)'}]:[]};
 function practiceStart(kind){
   if(draft&&!draft.practice){toast('Na tym urządzeniu trwa prawdziwa checklista – najpierw ją dokończ');return}
   if(draft&&draft.practice){if(!confirm('Masz rozpoczętą próbę. Usunąć ją i zacząć nową?'))return;allPhotos(draft).forEach(phDel)}
@@ -2701,22 +2712,25 @@ function finishPractice(){
   if(stop)return;
   d.done=Date.now();if(d.ped){d.steps=(d.stepTs||[]).length;delete d.stepTs}
   const st=stats(d),sp=speed(d);
-  practiceRes={kind:d.kind,ok:st.ok,bad:st.bad,total:st.total,mins:sp.mins,openM:sp.openM,steps:d.steps||0,fast:d.blocked||0,late:lateCount(d),
-    score:d.kind==='audit'?auditScore(d):null,problems:problems(d),uwagi:(d.uwagi||'').trim()};
+  practiceRes={kind:d.kind,ok:st.ok,bad:st.bad,total:st.total,mins:sp.mins,saved:false,openM:sp.openM,steps:d.steps||0,fast:d.blocked||0,late:lateCount(d),
+    score:d.kind==='audit'?auditScore(d):null,problems:problems(d),uwagi:(d.uwagi||'').trim(),texts:dTexts(Object.assign({},d,{uwagi:''}))};
   allPhotos(d).forEach(phDel);draft=null;localStorage.removeItem('pz_draft');go('practicedone');
 }
 function practiceHTML(){
-  let h='<div class="card"><h2>🧪 Checklista próbna</h2><div class="small">Przejdź dowolną listę tak, jak pracownik – np. obchód stacji, szkolenie nowej osoby albo sprawdzenie, jak działa lista po zmianach.<br><b>Nic nie trafia do raportów, statystyk, rankingu ani do bazy.</b> Zdjęcia nie są wysyłane.</div></div>';
+  const pt=(ic,c,kd,l)=>tileHTML('pnew',ic,c,l,benchOf(kd)?'Twój czas: '+benchOf(kd)+' min':'Bez Twojego czasu',null).replace('data-act="pnew"','data-act="pnew" data-kind="'+kd+'"');
+  let h='<div class="card"><h2>🧪 Checklista próbna</h2><div class="small">Przejdź listę sam, tak jak pracownik. Na końcu możesz zapisać <b>swój czas</b> – będzie odniesieniem w raportach.<br>Sama lista i zdjęcia <b>nie trafiają</b> do raportów, statystyk ani do bazy, więc nadaje się też do szkolenia nowej osoby.</div></div>';
   if(draft&&draft.practice)h+='<button class="banner" data-act="cont"><b>🧪 Próba – w trakcie</b><span>'+KIND[draft.kind]+'</span><br><span class="go">Dokończ</span></button>';
   if(draft&&!draft.practice)h+='<div class="card warn small">Na tym urządzeniu trwa prawdziwa checklista ('+KIND[draft.kind]+'). Próbę możesz zacząć po jej zakończeniu.</div>';
-  return h+'<div class="tg">'+tileHTML('pnew','▶️','c1','Przyjęcie zmiany','Próba',null).replace('data-act="pnew"','data-act="pnew" data-kind="start"')+
-    tileHTML('pnew','⏹️','c2','Zdanie zmiany','Próba',null).replace('data-act="pnew"','data-act="pnew" data-kind="end"')+
-    tileHTML('pnew','☕','c6','Audyt Caffe MOYA','Próba z wynikiem %',null).replace('data-act="pnew"','data-act="pnew" data-kind="audit"')+'</div>';
+  h+='<div class="tg cp hm">'+pt('▶️','c1','start','Przyjęcie zmiany')+pt('⏹️','c2','end','Zdanie zmiany')+pt('☕','c6','audit','Audyt Caffe MOYA')+'</div>';
+  const has=['start','end','audit'].filter(k=>benchOf(k));
+  if(has.length)h+='<div class="card"><h2>⏱️ Twój czas – odniesienie</h2><div class="mut small">Średnia z 3 ostatnich zapisanych list. Widzisz go tylko Ty, w raportach.</div>'+has.map(k=>'<div class="row"><div class="lbl">'+KIND[k]+': <b>'+benchOf(k)+' min</b><br><span class="mut small">'+benchL(k).map(x=>fmtD(dstr(new Date(x.at))).slice(0,5)+': '+x.m+' min').join(' · ')+'</span></div><button class="btn ghost sm" style="width:auto;flex:none;margin:0" data-act="benchdel" data-kind="'+k+'">Usuń</button></div>').join('')+'</div>';
+  return h;
 }
 function practiceDoneHTML(){
   const r=practiceRes;if(!r)return practiceHTML();
-  let h='<div class="card" style="text-align:center;padding:24px 16px"><div style="font-size:48px">🧪</div><h2 style="justify-content:center">Próba zakończona</h2><div class="mut small">'+KIND[r.kind]+' · nic nie zostało zapisane</div>';
-  if(r.score)h+='<div class="score" style="color:'+(r.score.pct>=90?'var(--ok)':r.score.pct>=80?'#b77900':'var(--bad)')+'">'+String(r.score.pct).replace('.',',')+'%</div>';
+  let h='<div class="card" style="text-align:center;padding:24px 16px"><div style="font-size:48px">🧪</div><h2 style="justify-content:center">Próba zakończona</h2><div class="mut small">'+KIND[r.kind]+' · lista nie trafia do raportów</div>';
+  h+='<div class="score">'+(r.mins||'<1')+' <small>min</small></div>'+(r.saved?'<div class="small">✅ Zapisano jako odniesienie'+(benchL(r.kind).length>1?' · średnia: <b>'+benchOf(r.kind)+' min</b>':'')+'</div>':'<button class="btn" data-act="benchsave">⏱️ Zapisz mój czas jako odniesienie</button>');
+  if(r.score)h+='<div class="score" style="color:'+(r.score.pct>=89?'var(--ok)':r.score.pct>=80?'#b77900':'var(--bad)')+'">'+String(r.score.pct).replace('.',',')+'%</div>';
   h+='</div><div class="card"><h2>📋 Wynik</h2>'+
     '<div class="pi">✅ OK: <b>'+r.ok+'</b> z '+r.total+(r.bad?' · ❗ problemy: <b>'+r.bad+'</b>':'')+'</div>'+
     '<div class="pi">⏱️ Czas wypełniania: <b>'+(r.mins||'<1')+' min</b> (otwarta '+r.openM+' min)</div>'+
@@ -2724,11 +2738,13 @@ function practiceDoneHTML(){
     (r.fast?'<div class="pi">⚡ Szybkie odklikiwanie: '+r.fast+'</div>':'')+
     (r.late?'<div class="pi">📷 Zdjęcia kontrolne po czasie: '+r.late+'</div>':'')+'</div>';
   if(r.problems.length)h+='<div class="card"><h2>❗ Zgłoszone problemy</h2>'+r.problems.map(x=>'<div class="pi">'+esc(x)+'</div>').join('')+'</div>';
+  (r.texts||[]).forEach(x=>{h+='<div class="card"><h2>'+x[0]+'</h2><div class="pi" style="white-space:pre-wrap">'+esc(x[1])+'</div></div>'});
   if(r.uwagi)h+='<div class="card"><h2>📝 Uwagi</h2><div class="pi">'+esc(r.uwagi)+'</div></div>';
   return h+pdfBtn()+'<button class="btn" data-act="practice">🧪 Kolejna próba</button><button class="btn ghost" data-act="panel">Wróć do panelu</button>';
 }
 function finish(){
   const d=draft;
+  if(!d)return;
   if(d.practice)return finishPractice();
   if(!d.filler||!d.partner||(d.kind==='start'&&!d.from1)){toast(d.kind==='start'&&!d.from1?'Wybierz, od kogo przejmujesz zmianę':'Wybierz osobę wypełniającą i partnera');goTo($('#who'));return}
   let stop=false;
@@ -2791,7 +2807,7 @@ function unlock(){
   const i=$('#mpin');if(!i)return;
   if(i.value.trim()===cfg.managerPin){
     mgrUntil=Date.now()+5*60000;
-    if(route.arg==='set'){cfgEdit=clone(cfg);cfgBase=clone(cfg);setSec=null;edItem=null;go('set')}else go(route.arg||'panel')
+    if(route.arg==='set'){cfgEdit=editCfg();cfgBase=editCfg();setSec=null;edItem=null;go('set')}else go(route.arg||'panel')
   } else{i.value='';toast('Nieprawidłowy PIN kierownika')}
 }
 function saveTasks(c){return (c.tasks||[]).filter(t=>String(t.t||'').trim()).map(t=>({id:t.id,t:String(t.t).trim(),every:clampInt(t.every,1,365,7),shift:['D','N'].includes(t.shift)?t.shift:'any',photo:!!t.photo}))}
@@ -2807,14 +2823,14 @@ function saveCfg(){
   const lists={};
   for(const kind of ['start','end','audit']){
     lists[kind]=c.lists[kind].map(s=>({id:s.id,icon:String(s.icon||'').trim(),t:String(s.t||'').trim()||'Sekcja',
-      items:s.items.filter(it=>String(it.t||'').trim()).map(it=>{const o={id:it.id,t:String(it.t).trim(),type:it.type,when:it.when||'both'};if(it.w)o.w=it.w;if(it.ref)o.ref=it.ref;if(it.type==='photo'&&it.minPh>1)o.minPh=clampInt(it.minPh,1,4,1);if(it.type==='value'){o.unit=String(it.unit||'').trim();o.min=num(it.min);o.max=num(it.max)}return o})
+      items:s.items.filter(it=>String(it.t||'').trim()).map(it=>{const o={id:it.id,t:String(it.t).trim(),type:it.type,when:it.when||'both'};if(it.w)o.w=it.w;if(it.p)o.p=it.p;if(it.ref)o.ref=it.ref;if(it.type==='photo'&&it.minPh>1)o.minPh=clampInt(it.minPh,1,4,1);if(it.type==='value'){o.unit=String(it.unit||'').trim();o.min=num(it.min);o.max=num(it.max)}return o})
     })).filter(s=>s.items.length);
     if(!lists[kind].length){toast('Lista jest pusta: '+KIND[kind]);return}
   }
-  cfg={depName:c.staff.includes(c.depName)?c.depName:'',goalSplit:clampInt(c.goalSplit==null?70:c.goalSplit,0,100,70),guide:String(c.guide||'').replace(/\r/g,'').trim(),schRules:c.schRules==null?SCH_RULES_DEF:String(c.schRules).replace(/\r/g,'').trim(),fun:c.fun!==false,drawFill:c.drawFill!==false,minCrew:clampInt(c.minCrew,1,30,MIN_CREW_DEF),uOverlap:clampInt(c.uOverlap,0,31,0),waste:(c.waste||[]).filter(w=>String(w.name||'').trim()).map(w=>({id:w.id,name:String(w.name).trim(),goal:w.goal||'',cnt:wCnt(w)})),tasks:saveTasks(c),taskLimit:{D:clampInt((c.taskLimit||{}).D,0,5,1),N:clampInt((c.taskLimit||{}).N,0,5,2)},auditOn:cfg.auditOn!==false,ver:4,listsVer:4,station:String(c.station||'').trim(),mgrHi:String(c.mgrHi||'').trim(),sh0:clampInt(c.sh0,6,8,7),managerPin:pin,staff,randomPhotos:clampInt(c.randomPhotos,0,10,2),photoLimit:clampInt(c.photoLimit,15,900,60),tapGap:clampInt(c.tapGap,0,10,2),expWarn:clampInt(c.expWarn==null?10:c.expWarn,1,60,10),salesPhoto:!!c.salesPhoto,revoked:Array.isArray(c.revoked)?c.revoked.map(String):[],contests:Array.isArray(c.contests)?c.contests:[],announcements:Array.isArray(c.announcements)?c.announcements:[],regalOn:cfg.regalOn!==false,goals,lists};
+  cfg={depName:c.staff.includes(c.depName)?c.depName:'',goalSplit:clampInt(c.goalSplit==null?70:c.goalSplit,0,100,70),guide:String(c.guide||'').replace(/\r/g,'').trim(),schRules:c.schRules==null?SCH_RULES_DEF:String(c.schRules).replace(/\r/g,'').trim(),fun:c.fun!==false,drawFill:c.drawFill!==false,minCrew:clampInt(c.minCrew,1,30,MIN_CREW_DEF),uOverlap:clampInt(c.uOverlap,0,31,0),waste:(c.waste||[]).filter(w=>String(w.name||'').trim()).map(w=>({id:w.id,name:String(w.name).trim(),goal:w.goal||'',cnt:wCnt(w)})),tasks:saveTasks(c),taskLimit:{D:clampInt((c.taskLimit||{}).D,0,5,1),N:clampInt((c.taskLimit||{}).N,0,5,2)},auditOn:cfg.auditOn!==false,ver:4,listsVer:4,auditVer:AUDIT_VER,bench:c.bench||{},station:String(c.station||'').trim(),mgrHi:String(c.mgrHi||'').trim(),sh0:clampInt(c.sh0,6,8,7),managerPin:pin,staff,randomPhotos:clampInt(c.randomPhotos,0,10,2),photoLimit:clampInt(c.photoLimit,15,900,60),tapGap:clampInt(c.tapGap,0,10,2),expWarn:clampInt(c.expWarn==null?10:c.expWarn,1,60,10),salesPhoto:!!c.salesPhoto,revoked:Array.isArray(c.revoked)?c.revoked.map(String):[],contests:Array.isArray(c.contests)?c.contests:[],announcements:Array.isArray(c.announcements)?c.announcements:[],regalOn:cfg.regalOn!==false,goals,lists};
   LS.set('pz_cfg',cfg);cfgEdit=null;cfgBase=null;mgrUntil=Date.now()+5*60000;
   toast('✅ Zapisano'+(draft?' – zmiany list obowiązują od następnej checklisty':''));
-  if(mgrOpen()){cfgEdit=clone(cfg);cfgBase=clone(cfg);setSec=null;edItem=null;route={name:'set'};render();window.scrollTo(0,0)}else go('home');
+  if(mgrOpen()){cfgEdit=editCfg();cfgBase=editCfg();setSec=null;edItem=null;route={name:'set'};render();window.scrollTo(0,0)}else go('home');
 }
 
 /* ===== zdarzenia ===== */
@@ -3000,7 +3016,7 @@ document.addEventListener('click',async e=>{
     case 'expcopy': {const t=expCSV().map(r=>r.map(v=>String(v==null?'':v).replace(/[\t\n]/g,' ')).join('\t')).join('\n');try{await navigator.clipboard.writeText(t);toast('Skopiowano – wklej w Excelu (Ctrl+V)')}catch(err){toast('Nie udało się skopiować')}break}
     case 'expdel': case 'expdelm': {if(!confirm('Usunąć zgłoszenie?'))return;exps=exps.filter(e=>e.id!==b.dataset.id);saveExps();render();break}
     case 'expact': {if(!draft.expAct)draft.expAct={};const id=b.dataset.id,v=b.dataset.v;draft.expAct[id]=draft.expAct[id]===v?undefined:v;if(!draft.expAct[id])delete draft.expAct[id];saveDraft();const el=$('#expdue');if(el){el.outerHTML=dueCard(draft)}break}
-    case 'set': if(!mgrOpen())go('lock','set');else{cfgEdit=clone(cfg);cfgBase=clone(cfg);setSec=null;edItem=null;go('set')} break;
+    case 'set': if(!mgrOpen())go('lock','set');else{cfgEdit=editCfg();cfgBase=editCfg();setSec=null;edItem=null;go('set')} break;
     case 'stats': go(mgrOpen()?'stats':'lock','panel'); break;
     case 'unlock': unlock(); break;
     case 'cont': go('form'); break;
@@ -3047,6 +3063,10 @@ document.addEventListener('click',async e=>{
       kudos[P.id]=Object.assign({},P,{items:pick,pub:true,at:Date.now()});saveKudos();ackSet(['kud:'+P.id]);toast('Opublikowano – zespół zobaczy wyróżnienia');render();break}
     case 'kudhide': {if(!mgrOpen())return;if(!confirm('Ukryć wyróżnienia przed zespołem?'))return;const r=kudos[b.dataset.id];if(r){r.pub=false;r.at=Date.now();saveKudos()}delete kudSel[b.dataset.id];render();break}
     case 'pnew': if(!mgrOpen())return;practiceStart(b.dataset.kind);break;
+    case 'benchsave': {const R=practiceRes;if(!mgrOpen()||!R||R.saved)return;
+      if((R.fast>3||R.mins<2)&&!confirm('Część punktów została zaznaczona bardzo szybko, więc '+R.mins+' min może być słabym odniesieniem. Zapisać mimo to?'))return;
+      if(!cfg.bench)cfg.bench={};cfg.bench[R.kind]=[{m:R.mins,at:Date.now()}].concat(benchL(R.kind)).slice(0,3);R.saved=true;LS.set('pz_cfg',cfg);syncSoon();toast('✅ Zapisano Twój czas');render();break}
+    case 'benchdel': {if(!mgrOpen())return;const kd=b.dataset.kind;if(!confirm('Usunąć Twój czas z listy „'+KIND[kd]+'”?'))return;if(cfg.bench)delete cfg.bench[kd];LS.set('pz_cfg',cfg);syncSoon();toast('Usunięto');render();break}
     case 'closed': toast(KIND[b.dataset.kind]+' możliwe w godz. '+winTxt(b.dataset.kind));break;
     case 'new':
       if(!cfg.staff.length){toast('Najpierw kierownik dodaje pracowników w ustawieniach');return}
