@@ -122,6 +122,7 @@ h2+.pi,.mut+.pi{border-top:0}
 .ed .sm{width:70px;flex:none}
 .ed .num{width:90px;flex:none;text-align:center}
 .xb{flex:none;width:38px;height:38px;border-radius:10px;border:1px solid #d1d5db;background:#fff;font-size:16px}
+.kwr{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px}.kwr.z{background:#e9eef6}.kwr .kt{flex:1;font-size:15px;font-weight:600;line-height:1.2}.kwr .kt i{font-style:normal;font-weight:400}.kwr>b{width:20px;text-align:center;color:#12365d}.kwr input{width:96px;flex:none;margin:0;padding:8px 9px;text-align:right;font-weight:700;font-size:16px}
 .eds{border:1px solid var(--line);border-radius:12px;padding:8px;margin-top:12px;background:#fafbfc}
 .edi{border-top:1px dashed var(--line);margin-top:8px;padding-top:2px}
 .tbl{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
@@ -434,13 +435,13 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='4.20',APP_DATE='30.12.2026';
+const APP_VER='4.21',APP_DATE='31.12.2026';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
 
 /* ===== pamięć ===== */
-const SYNC_MAP={pz_orders:'orders',pz_devs:'devs',pz_kudos:'kudos',pz_ack:'acks',pz_cfg:'cfg',pz_hist:'hist',pz_exp:'exps',pz_swaps:'swaps',pz_graf:'graf',pz_sched:'sched',pz_audit:'audits',pz_tstate:'tst',pz_regal:'regal'};
+const SYNC_MAP={pz_orders:'orders',pz_devs:'devs',pz_kudos:'kudos',pz_ack:'acks',pz_cfg:'cfg',pz_hist:'hist',pz_exp:'exps',pz_swaps:'swaps',pz_graf:'graf',pz_sched:'sched',pz_audit:'audits',pz_tstate:'tst',pz_regal:'regal',pz_kawa:'kawa'};
 const scanQ=new Set();let applying=false;
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
@@ -1189,6 +1190,7 @@ function homeHTML(){
     h+='<div class="ck">'+ck('start','▶','Przyjęcie zmiany')+ck('end','■','Zdanie zmiany')+'</div>';
     if(!ws.start&&!ws.end&&!mg)h+='<div class="hint">Przyjęcie '+winS('start').join(' i ')+' · zdanie '+winS('end').join(' i ')+'</div>';
   }
+  h+=kwHomeCard();
   {const t=todayStr(),dD=crewOf(t,'D',true),nN=crewOf(t,'N',true);
    if(dD||nN)h+='<button class="crew" data-act="graf"><span class="t">Dziś na zmianie</span><span class="r"><em>☀️ dzień</em><b>'+esc((dD||[]).join(', ')||'—')+'</b></span><span class="r"><em>🌙 noc</em><b>'+esc((nN||[]).join(', ')||'—')+'</b></span>'+pRow(t)+'</button>';}
   {const L=ordersFor(shiftKeyAt(Date.now()));if(L.length)h+='<div class="card warn" style="border-left:6px solid #7c5cff"><h2>📌 Polecenia na tę zmianę</h2>'+L.map(o=>'<div class="pi">• '+esc(o.txt)+' <span class="mut small">– '+esc(o.by||'kierownik')+'</span></div>').join('')+'</div>';}
@@ -1993,6 +1995,122 @@ function liqAlert(){
   return{p:3,ic:'🗑️',title:R.at?'Straty '+mkName(mk)+' – doszło po likwidacji':'Likwidacja strat – '+mkName(mk),lines:R.at?[R.late+' szt.']:[R.total+' szt.'+(last?' · ostatnia nocka dojdzie jutro rano':'')],act:'wastego',id:mk,at:Date.now()};
 }
 
+/* ===== Liczniki ekspresu do kawy – stan o północy i porównanie ze sprzedażą =====
+   kawa['c'+dzień] – stan liczników na koniec dnia (spisuje nocka), kawa['s'+dzień] – sprzedaż z kasy (wpisuje kierownik).
+   Dwa osobne wpisy, żeby telefon służbowy i laptop nie nadpisywały się nawzajem. */
+const KW_G=[['M','Małe'],['L','Duże'],['S','Własny kubek'],['C','Napój czekoladowy'],['B','Babyccino']],KW_FROM=23.5;
+const DEFAULT_COFFEE=[['Podwójne Espresso','M'],['Napój Czekoladowy Zimne mleko','ML','C'],['Napój Czekoladowy','MSL','C'],['Mocha Zimne mleko','MSL'],['Mocha','MSL'],['Latte Zimne mleko','MSL'],['Latte','MSL'],['Kawa z Mlekiem Zimne mleko','MSL'],['Kawa z Mlekiem','MSL'],['Kawa Czarna','MSL'],['Gorąca Woda','M','-'],['Flat White Zimne mleko','ML'],['Flat White','MSL'],['Espresso Macchiato','M'],['Espresso','M'],['Cappuccino Zimne mleko','ML'],['Cappuccino','MSL'],['Babyccino','M','B']]
+  .flatMap(([t,z,g],i)=>z.split('').map(x=>({id:'k'+(i+1)+x,t,z:x,g:g||x})));
+let kawa=LS.get('pz_kawa',{}),kwD=LS.get('pz_kawad',null),kwDay=null,kwOpen=null;
+const saveKawa=()=>LS.set('pz_kawa',kawa),saveKwD=()=>{if(kwD)LS.set('pz_kawad',kwD);else localStorage.removeItem('pz_kawad')};
+const kwOn=()=>!!(cfg.coffee&&cfg.coffee.on&&(cfg.coffee.drinks||[]).length),kwDrinks=()=>(cfg.coffee&&cfg.coffee.drinks)||[];
+const kwDays=()=>Object.keys(kawa).filter(k=>k[0]==='c'&&kawa[k]).map(k=>k.slice(1)).sort();
+const kwPrev=d=>kwDays().filter(x=>x<d).pop()||null,kwNext=d=>kwDays().find(x=>x>d)||null;
+const kwN=v=>Number(v).toLocaleString('pl-PL'),kwInt=x=>{const t=String(x==null?'':x).replace(/\D/g,'');return t===''?null:+t};
+const kwSg=n=>n>0?'+'+n:n<0?'−'+(-n):'0';
+/* dzień, którego północ spisujemy – od 23:30 do końca nocki */
+function kwNight(){const n=new Date(),h=n.getHours()+n.getMinutes()/60;return h>=KW_FROM||h<SH0()?nightDate():null}
+function kwCrew(d){const x=doneFor('start',d+'N');return x?people(x):(crewOf(d,'N')||[])}
+/* ile wydał ekspres i ile sprzedała kasa w okresie zakończonym w dniu d */
+function kwCalc(d){
+  const C=kawa['c'+d],p=kwPrev(d);if(!C)return null;if(!p)return{d,first:true};
+  const P=kawa['c'+p],days=[],R={d,p,g:{},rows:[],neg:0};for(let x=addDays(p,1);x<=d;x=addDays(x,1))days.push(x);
+  R.days=days;KW_G.forEach(([g])=>{R.g[g]={n:0,off:0,sale:0,used:false}});
+  kwDrinks().forEach(k=>{const a=P.v[k.id],b=C.v[k.id];if(a==null||b==null)return;const n=b-a;if(n<0)R.neg++;R.rows.push({...k,n,a,b});if(R.g[k.g]){R.g[k.g].n+=n;R.g[k.g].used=true}});
+  KW_G.forEach(([g])=>{R.g[g].off=+((C.off||{})[g])||0});
+  R.miss=days.filter(x=>!kawa['s'+x]);R.ready=!R.miss.length;
+  days.forEach(x=>{const o=kawa['s'+x];if(o)KW_G.forEach(([g])=>{R.g[g].sale+=+o[g]||0})});
+  R.n=0;R.off=0;R.sale=0;KW_G.forEach(([g])=>{const o=R.g[g];o.diff=o.n-o.off-o.sale;R.n+=o.n;R.off+=o.off;R.sale+=o.sale});R.diff=R.n-R.off-R.sale;
+  R.swap=R.g.M.diff<0&&R.g.L.diff>0?Math.min(-R.g.M.diff,R.g.L.diff):R.g.M.diff>0&&R.g.L.diff<0?-Math.min(R.g.M.diff,-R.g.L.diff):0;
+  /* kasa: własny kubek, a na ekspresie wciśnięte M albo L – w sumie się zgadza */
+  R.cup=0;if(R.g.S.used&&R.g.S.diff<0){const left=Math.max(0,R.g.M.diff+R.g.L.diff);R.cup=Math.min(-R.g.S.diff,left)}
+  return R;
+}
+const kwSum=L=>L.reduce((a,x)=>({n:a.n+x.n,off:a.off+x.off,sale:a.sale+x.sale,diff:a.diff+x.diff,c:a.c+1}),{n:0,off:0,sale:0,diff:0,c:0});
+const kwGs=()=>KW_G.filter(([g])=>kwDrinks().some(k=>k.g===g));
+/* pola sprzedaży: kasa dzieli własny kubek na mały i duży, ekspres ma na niego jeden licznik – dlatego sumujemy */
+const kwFields=()=>kwGs().flatMap(([g,l])=>g==='S'?[['SM','Kubek własny mały'],['SL','Kubek własny duży']]:[[g,l]]);
+/* --- telefon służbowy --- */
+function kwHomeCard(){
+  if(!kwOn()||sync.role==='manager'||sync.role==='priv')return '';const d=kwNight();if(!d)return '';const C=kawa['c'+d];
+  if(C)return '<div class="card"><h2>☕ Liczniki ekspresu ✅</h2><div class="mut small">Spisane o '+hm(C.at)+'. Dzięki!</div><button class="btn ghost sm" data-act="kawa">✏️ Popraw</button></div>';
+  return '<div class="card warn"><h2>☕ Liczniki ekspresu</h2><div class="mut small">Spiszcie stan liczników jak najbliżej północy.</div><button class="btn" style="margin-top:10px" data-act="kawa">Spisz liczniki</button></div>';
+}
+function kwStart(d,edit){
+  if(kwD&&kwD.d===d&&!!kwD.edit===!!edit)return;const C=kawa['c'+d],v={};if(C)kwDrinks().forEach(k=>{const p=kwPrev(d),a=p?kawa['c'+p].v[k.id]:null;if(C.v[k.id]!=null&&C.v[k.id]!==a)v[k.id]=String(C.v[k.id])});
+  kwD={d,edit:!!edit,v,off:Object.assign({},C&&C.off),note:C&&C.note||''};saveKwD();
+}
+function kawaHTML(){
+  const D=kwD,p=kwPrev(D.d),P=p?kawa['c'+p].v:{};
+  return '<div class="card"><h2>☕ Stan liczników o północy</h2><div class="mut small">'+fmtD(D.d)+' → '+fmtD(addDays(D.d,1))+'. Kolejność i nazwy jak na ekspresie, kolumna <b>1</b>.'+(p?' Szara liczba to poprzedni stan – <b>jeśli się nie zmieniła, zostawcie puste</b>.':' To pierwszy wpis, więc <b>wypełnijcie wszystko</b>.')+'</div><div style="margin-top:10px">'+
+    kwDrinks().map((k,i)=>{const m=k.t.match(/^(.*?)( Zimne mleko)$/);return '<label class="kwr'+(i%2?' z':'')+'"><span class="kt">'+(m?esc(m[1])+'<i>'+m[2]+'</i>':esc(k.t))+'</span><b>'+esc(k.z)+'</b><input data-kw="'+k.id+'" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="8" placeholder="'+(P[k.id]!=null?kwN(P[k.id]):'')+'" value="'+esc(D.v[k.id]||'')+'"></label>'}).join('')+'</div></div>'+
+    '<div class="card"><h2>➖ Kawy poza sprzedażą</h2><div class="mut small">Wylane, powtórzone albo próbne z całej doby. Jeśli nie było, zostawcie puste.</div><div class="grid2" style="margin:8px 0 0">'+kwGs().filter(x=>x[0]!=='S').map(([g,l])=>'<label class="fld">'+l+'<input data-kwoff="'+g+'" inputmode="numeric" maxlength="3" value="'+esc(D.off[g]||'')+'"></label>').join('')+'</div>'+
+      '<label class="fld" style="margin-top:8px">Co się stało?<input data-kwnote="1" maxlength="200" value="'+esc(D.note)+'" placeholder="np. test po czyszczeniu"></label></div>';
+}
+function kwSave(){
+  const D=kwD;if(!D)return;const p=kwPrev(D.d),P=p?kawa['c'+p].v:{},v={},empty=[],low=[],big=[];
+  const span=p?Math.max(1,Math.round((new Date(D.d+'T12:00')-new Date(p+'T12:00'))/864e5)):1;
+  kwDrinks().forEach(k=>{const n=kwInt(D.v[k.id]),a=P[k.id];if(n==null&&a==null){empty.push(k);return}v[k.id]=n==null?a:n;if(a!=null&&n!=null){if(n<a)low.push(k);else if(n-a>150*span)big.push(k)}});
+  const nm=L=>L.slice(0,4).map(k=>k.t+' '+k.z).join(', ')+(L.length>4?' i jeszcze '+(L.length-4):''),foc=k=>{const e=$('[data-kw="'+k.id+'"]');if(e){e.scrollIntoView({block:'center'});e.focus()}};
+  if(empty.length){toast('Uzupełnij: '+nm(empty));foc(empty[0]);return}
+  if(low.length&&!confirm('Licznik nie powinien być niższy niż poprzednio:\n'+low.slice(0,6).map(k=>'• '+k.t+' '+k.z+': '+kwN(v[k.id])+' (było '+kwN(P[k.id])+')').join('\n')+'\n\nNa pewno tak jest na ekranie?')){foc(low[0]);return}
+  if(big.length&&!confirm('Sprawdźcie jeszcze raz, duży skok:\n'+big.slice(0,6).map(k=>'• '+k.t+' '+k.z+': '+kwN(v[k.id])+' (było '+kwN(P[k.id])+')').join('\n')+'\n\nNa pewno tak jest na ekranie?')){foc(big[0]);return}
+  const old=kawa['c'+D.d],off={};KW_G.forEach(([g])=>{const n=kwInt(D.off[g]);if(n)off[g]=n});
+  kawa['c'+D.d]={at:old&&D.edit?old.at:Date.now(),by:old&&D.edit?old.by:D.edit?[]:kwCrew(D.d),...((old?old.man:D.edit)?{man:1}:{}),v,off,note:String(D.note||'').trim(),...(D.edit&&old?{ed:Date.now()}:{})};
+  saveKawa();const e=D.edit;kwD=null;saveKwD();syncSoon(300);toast('✅ Zapisano liczniki');if(e&&mgrOpen())go('kawamgr');else go('home');
+}
+/* --- panel --- */
+function kwRowTxt(R){return R.first?'Pierwszy stan – od niego liczymy':!R.ready?'Ekspres '+(R.n-R.off)+' · brak sprzedaży z kasy':'Ekspres '+(R.n-R.off)+' · kasa '+R.sale}
+function kawaMgrHTML(){
+  if(!kwOn())return '<div class="card mut">Liczniki ekspresu są wyłączone. Włączysz je w Ustawienia → ☕ Liczniki ekspresu.</div>';
+  const yd=addDays(todayStr(),-1),days=kwDays(),d=kwDay||(days.length&&days[days.length-1]<yd&&!kawa['s'+days[days.length-1]]?days[days.length-1]:yd),S=kawa['s'+d]||{},gs=kwGs();
+  let h='<div class="card noprint"><div class="seg"><button class="segb" data-act="kwday" data-v="-1" aria-label="Poprzedni dzień">‹</button><button class="segb on" style="flex:3">'+new Date(d+'T12:00').toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'long'})+'</button><button class="segb" data-act="kwday" data-v="1" aria-label="Następny dzień"'+(d>=todayStr()?' disabled':'')+'>›</button></div></div>';
+  h+='<div class="card noprint"><h2>🧾 Sprzedaż z kasy</h2><div class="mut small">Cała doba 0:00–24:00'+(gs.some(x=>x[0]==='S')?', z raportu z osobnym własnym kubkiem':'')+'.</div><div class="grid2" style="margin:8px 0 0">'+kwFields().map(([g,l])=>'<label class="fld">'+l+'<input data-kws="'+g+'" inputmode="numeric" maxlength="5" value="'+(S[g]!=null?S[g]:'')+'"></label>').join('')+'</div><button class="btn sm" data-act="kwsale" data-v="'+d+'">💾 Zapisz sprzedaż</button></div>';
+  const C=kawa['c'+d],n=C?d:kwNext(d),R=n?kwCalc(n):null;
+  if(!C&&d<todayStr())h+='<div class="card noprint"><h2>☕ Brak liczników</h2><div class="mut small">Nocka nie spisała stanu z północy po tym dniu. Jeśli masz go na zdjęciu albo kartce, wpisz go sam.</div><button class="btn ghost sm" data-act="kwfix" data-v="'+d+'">✏️ Wpisz liczniki</button></div>';
+  if(!C&&!(R&&!R.first))h+='';
+  else if(R.first)h+='<div class="card"><h2>☕ Pierwszy stan liczników</h2><div class="mut small">Od niego liczymy. Różnicę zobaczysz po następnym wpisie.</div>'+kwMeta(n)+'</div>';
+  else{
+    h+='<div class="card"><h2>☕ Ekspres i kasa'+(R.days.length>1?'<span class="cnt">'+R.days.length+' dni</span>':'')+'</h2>'+(R.days.length>1?'<div class="mut small" style="margin-bottom:6px">Bez wpisu o północy: '+R.days.slice(0,-1).map(x=>fmtD(x).slice(0,5)).join(', ')+'. Liczone razem do '+fmtD(R.d).slice(0,5)+'.</div>':'')+
+      '<div class="scroll"><table class="tbl"><tr><th></th><th>Ekspres</th>'+(R.off?'<th>Poza sprz.</th>':'')+'<th>Kasa</th><th>Różnica</th></tr>'+
+      gs.map(([g,l])=>{const o=R.g[g];return '<tr><td>'+l+'</td><td>'+o.n+'</td>'+(R.off?'<td>'+(o.off||'–')+'</td>':'')+'<td>'+(R.ready?o.sale:'–')+'</td><td>'+(R.ready?'<b>'+kwSg(o.diff)+'</b>':'–')+'</td></tr>'}).join('')+
+      '<tr><td><b>Razem</b></td><td><b>'+R.n+'</b></td>'+(R.off?'<td><b>'+R.off+'</b></td>':'')+'<td><b>'+(R.ready?R.sale:'–')+'</b></td><td><b>'+(R.ready?kwSg(R.diff):'–')+'</b></td></tr></table></div>'+
+      (!R.ready?'<div class="small" style="margin-top:8px">✍️ Wpisz sprzedaż: <b>'+R.miss.map(x=>fmtD(x).slice(0,5)).join(', ')+'</b></div>':
+        (R.swap?'<div class="small" style="margin-top:8px">🔁 <b>Możliwe '+Math.abs(R.swap)+' '+(R.swap>0?'duże nabite jako małe':'małe nabite jako duże')+'</b></div>':'')+
+        (R.cup?'<div class="small" style="margin-top:8px">🥤 <b>Możliwe '+R.cup+' '+plural(R.cup,'kawa','kawy','kaw')+' do własnego kubka</b> z przycisku M lub L zamiast S</div>':'')+
+        (R.diff>0?'<div class="small" style="margin-top:8px">❓ <b>Ekspres wydał o '+R.diff+' więcej</b>, niż sprzedała kasa</div>':R.diff<0?'<div class="small" style="margin-top:8px">❓ <b>Kasa ma o '+(-R.diff)+' więcej</b> niż ekspres – sprawdź wpis i godzinę spisania</div>':'<div class="small" style="margin-top:8px">✅ Zgadza się</div>'))+
+      (R.neg?'<div class="small" style="margin-top:8px;color:var(--bad)">⚠️ '+R.neg+' '+plural(R.neg,'licznik spadł','liczniki spadły','liczników spadło')+' – błąd wpisu albo wyzerowany ekspres</div>':'')+kwMeta(n)+'</div>';
+    h+='<details class="card"'+(kwOpen===n?' open':'')+'><summary><b>Napoje w tym okresie</b></summary><div style="margin-top:8px">'+R.rows.filter(x=>x.n).sort((a,b)=>b.n-a.n).map(x=>'<div class="row"><div class="lbl">'+esc(x.t)+' <b>'+x.z+'</b>'+(x.g==='-'?' <span class="mut small">nie liczone</span>':'')+'</div><b>'+x.n+'</b></div>').join('')+'</div></details>';
+  }
+  const all=days.map(kwCalc).filter(x=>x&&!x.first&&x.ready),mk=d.slice(0,7),w=kwSum(all.filter(x=>x.d>addDays(d,-7)&&x.d<=d)),m=kwSum(all.filter(x=>x.d.slice(0,7)===mk));
+  if(m.c||w.c)h+='<div class="card"><h2>📊 Podsumowanie</h2><div class="scroll"><table class="tbl"><tr><th></th><th>Ekspres</th><th>Kasa</th><th>Różnica</th></tr>'+[['7 dni do '+fmtD(d).slice(0,5),w],[mkName(mk),m]].map(([l,x])=>'<tr><td>'+esc(l)+'</td><td>'+(x.n-x.off)+'</td><td>'+x.sale+'</td><td><b>'+kwSg(x.diff)+'</b></td></tr>').join('')+'</table></div><div class="mut small" style="margin-top:8px">Patrz na tydzień, nie na jeden dzień – kawy z okolic północy przechodzą między dobami.</div></div>';
+  const L=days.filter(x=>x.slice(0,7)===mk).reverse();
+  if(L.length)h+='<div class="card noprint"><h2>📅 '+esc(mkName(mk).charAt(0).toUpperCase()+mkName(mk).slice(1))+'</h2>'+L.map(x=>{const Q=kwCalc(x);return '<button class="hi" data-act="kwgo" data-v="'+x+'"><span class="t"><b>'+new Date(x+'T12:00').toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'numeric'})+'</b><br><span class="mut small">'+kwRowTxt(Q)+'</span></span><b>'+(Q.first||!Q.ready?'–':kwSg(Q.diff))+'</b></button>'}).join('')+'</div>';
+  return h+pdfBtn();
+}
+function kwMeta(d){const C=kawa['c'+d];if(!C)return '';const t=new Date(C.at),m=t.getHours()*60+t.getMinutes(),far=Math.min(m,1440-m)>45;
+  return '<div class="mut small" style="margin-top:10px">'+(C.man?'Wpisane w Panelu':'Spisali: '+(esc((C.by||[]).join(', '))||'—'))+' · '+(far&&!C.man?'<b style="color:var(--bad)">'+fmt(C.at)+' – daleko od północy</b>':fmt(C.at))+(C.ed?' · poprawione '+fmt(C.ed):'')+(C.note?'<br>Poza sprzedażą: '+esc(C.note):'')+'</div>'+'<button class="btn ghost sm noprint" data-act="kwfix" data-v="'+d+'">✏️ Popraw liczniki</button>'}
+function kwAlert(){
+  if(!kwOn())return null;const y=addDays(todayStr(),-1),D=kwDays();if(!D.length||new Date().getHours()<SH0())return null;
+  if(D[0]<y&&!kawa['c'+y])return{p:3,ic:'☕',title:'Brak liczników ekspresu',lines:['Za '+fmtD(y).slice(0,5)+' – policzę razem z następnym wpisem'],act:'kwgo',id:y,at:Date.now()};
+  const R=kawa['c'+y]?kwCalc(y):null;if(R&&!R.first&&!R.ready)return{p:3,ic:'☕',title:'Wpisz sprzedaż kawy',lines:['Za '+R.miss.map(x=>fmtD(x).slice(0,5)).join(', ')],act:'kwgo',id:R.miss[0],at:Date.now()};
+  return null;
+}
+/* --- ustawienia --- */
+function saveCoffee(c){const o=c.coffee;if(!o)return cfg.coffee;return{on:!!o.on,drinks:(o.drinks||[]).filter(k=>String(k.t||'').trim()).map(k=>({id:k.id,t:String(k.t).replace(/\s+/g,' ').trim(),z:k.z,g:['M','L','S','C','B','-'].includes(k.g)?k.g:k.z}))}}
+function kwSetHTML(c){
+  const o=c.coffee||{on:false,drinks:[]},D=o.drinks||[];
+  let h='<div class="card"><h2>☕ Liczniki ekspresu</h2><label class="chk"><input type="checkbox" data-kwon="1"'+(o.on?' checked':'')+'> <span><b>Włączone</b><br><span class="mut small">Nocka spisuje liczniki od 23:30, Ty wpisujesz sprzedaż w Panel → Wyniki → Kawa</span></span></label></div>';
+  if(!D.length)return h;
+  const sg=[...new Set(D.filter(k=>k.z==='S'&&k.g!=='C'&&k.g!=='B').map(k=>k.g))];
+  h+='<div class="card"><h2>🥤 Własny kubek (S)</h2><label class="fld">Jak nabija go kasa?<select data-kwall="S">'+(sg.length>1?'<option value="" selected>różnie</option>':'')+[['S','Osobno – mały i duży razem'],['M','Jako małą'],['L','Jako dużą'],['-','Nie liczyć']].map(([v,l])=>'<option value="'+v+'"'+(sg.length===1&&sg[0]===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label></div>';
+  h+='<div class="card"><h2>📋 Napoje<span class="cnt">'+D.length+'</span></h2><div class="mut small">Nazwy i kolejność jak na ekranie ekspresu. „Liczyć jako” decyduje, z czym porównujemy w kasie.</div>'+D.map((k,i)=>'<div class="eds"><div class="ed"><input data-kwd="'+i+'" data-f="t" value="'+esc(k.t)+'" placeholder="Nazwa z ekspresu"><button class="xb" data-act="kwup" data-i="'+i+'" aria-label="W górę"'+(i?'':' disabled')+'>↑</button><button class="xb" data-act="kwdel" data-i="'+i+'" aria-label="Usuń">✕</button></div>'+
+    '<div class="ed"><select data-kwd="'+i+'" data-f="z" aria-label="Rozmiar" style="flex:0 0 74px">'+['S','M','L'].map(z=>'<option'+(k.z===z?' selected':'')+'>'+z+'</option>').join('')+'</select><span class="small mut" style="white-space:nowrap">liczyć jako</span><select data-kwd="'+i+'" data-f="g" aria-label="Liczyć jako">'+[['M','mała'],['L','duża'],['S','własny kubek'],['C','napój czekoladowy'],['B','Babyccino'],['-','nie liczyć']].map(([v,l])=>'<option value="'+v+'"'+(k.g===v?' selected':'')+'>'+l+'</option>').join('')+'</select></div></div>').join('')+
+    '<button class="btn ghost sm" data-act="kwadd">＋ Dodaj napój</button></div>';
+  if(kwDays().length)h+='<div class="card"><h2>🧹 Wpisy próbne</h2><div class="mut small">Usuwa wszystkie zapisane liczniki i sprzedaż kawy. Lista napojów zostaje.</div><button class="btn ghost sm" style="color:var(--bad)" data-act="kwwipe">Usuń wpisy ('+kwDays().length+')</button></div>';
+  return h;
+}
+
 /* ===== Konkursy / rankingi indywidualne ===== */
 let conSel=null;
 function conList(){return (cfg.contests||[])}
@@ -2348,6 +2466,7 @@ function alertsList(){
   if(day>=20&&!(graf[skey(nmPub)]&&graf[skey(nmPub)].pub))A.push({p:3,ic:'👥',title:'Grafik na '+monthName(nmPub).split(' ')[0]+' nieopublikowany',lines:['Pracownicy widzą „jeszcze nie jest gotowy”'],act:'grafmgr',at:now});
   kudPending().forEach(P=>A.push({p:3,ic:'🏆',title:'Wyróżnienia '+(P.kind==='w'?'tygodnia':'miesiąca')+' czekają na zatwierdzenie',lines:kudCalc(P).map(x=>x.ic+' '+x.names.join(', ')).slice(0,3),act:'kudos',at:now}));
   {const L=liqAlert();if(L)A.push(L)}
+  {const K=kwAlert();if(K)A.push(K)}
   const sn=soonExps().length,dn=dueExps().filter(e=>e.date===todayStr()).length;
   if(sn||dn)A.push({p:3,ic:'🔔',title:'Krótkie terminy',lines:[(dn?dn+' do zdjęcia dziś · ':'')+sn+' w ciągu '+(cfg.expWarn==null?10:cfg.expWarn)+' dni'],act:'expmgr',at:now});
   return A.sort((a,b)=>a.p-b.p||b.at-a.at);
@@ -2380,10 +2499,10 @@ function resetHTML(){
     '<button class="btn big red" data-act="resetgo">🧹 Usuń zaznaczone</button><button class="btn ghost sm" data-act="set">Anuluj</button>';
 }
 /* ekrany połączone w jeden kafelek: zakładki na górze */
-const MGR_TABS=[[['grafmgr','Grafik'],['swapmgr','Zamiany'],['schmgr','Propozycje']],[['salesmgr','Cele'],['wastemgr','Straty'],['stats','Statystyki']],[['empcard','Karta'],['kudos','Wyróżnienia'],['contests','Konkursy']],[['annboard','Ogłoszenia'],['orders','Polecenia']]];
+const MGR_TABS=[[['grafmgr','Grafik'],['swapmgr','Zamiany'],['schmgr','Propozycje']],[['salesmgr','Cele'],['wastemgr','Straty'],['kawamgr','Kawa'],['stats','Statystyki']],[['empcard','Karta'],['kudos','Wyróżnienia'],['contests','Konkursy']],[['annboard','Ogłoszenia'],['orders','Polecenia']]];
 function mgrTabsHTML(){
   if(!mgrOpen()||(route.name==='contests'&&conSel)||(route.name==='annboard'&&annSel))return '';
-  const G=MGR_TABS.find(g=>g.some(x=>x[0]===route.name));if(!G)return '';
+  let G=MGR_TABS.find(g=>g.some(x=>x[0]===route.name));if(!G)return '';if(!kwOn())G=G.filter(x=>x[0]!=='kawamgr');
   const n={swapmgr:swaps.filter(x=>x.bOk!==false&&!x.mgr).length,kudos:kudPending().length,stats:fastFlagN()};
   return '<div class="mtabs noprint">'+G.map(([k,l])=>'<button class="'+(k===route.name?'on':'')+'" data-act="'+k+'">'+l+(n[k]?'<i>'+n[k]+'</i>':'')+'</button>').join('')+'</div>';
 }
@@ -2484,6 +2603,7 @@ function setHTML(){
       '<label class="chk" style="margin-top:6px"><input type="checkbox" data-task="'+i+'" data-f="photo"'+(t.photo?' checked':'')+'> wymagane zdjęcie</label></div>').join('')+
     '<button class="btn ghost sm" data-act="caddtask">＋ Dodaj zadanie</button></div>';
   }
+  if(S==='coffee')h+=kwSetHTML(c);
   if(S==='lists')h+=listsEdHTML(c);
   if(S==='sync')h+=syncCardHTML()+'<div class="card"><h2>💾 Kopie i porządki (Google)</h2><div class="small" style="line-height:1.5">• <b>Kopia całej bazy</b> co tydzień (noc z soboty na niedzielę, ok. 3:00) – folder na Dysku <b>„Zmiana – kopie zapasowe”</b>. Trzymane jest 8 ostatnich kopii (ok. 2 miesiące).<br>• <b>Zdjęcia z checklist</b> starsze niż '+KEEP_PHOTOS_DAYS+' dni są usuwane z Dysku i z telefonów. Zdjęcia-wzory przy punktach zostają.<br>• Działa po jednorazowym uruchomieniu funkcji <b>setup</b> w Apps Script.</div></div>';
   if(S==='data'){
@@ -2497,6 +2617,7 @@ const SET_GROUPS=[
   ['Na co dzień',[['lists','📋','Listy kontrolne',c=>['start','end','audit'].map((k,i)=>['Przyjęcie','Zdanie','Audyt'][i]+' '+c.lists[k].reduce((a,s)=>a+s.items.length,0)).join(' · ')],
     ['goals','🎯','Produkty celu',c=>c.goals.length?c.goals.map(g=>g.name).filter(Boolean).join(', ')+' · podział '+(c.goalSplit==null?70:c.goalSplit)+'/'+(100-(c.goalSplit==null?70:+c.goalSplit)):'Brak celów'],
     ['waste','🗑️','Straty gastro',c=>(c.waste||[]).length?(c.waste||[]).map(w=>w.name).filter(Boolean).join(', '):'Brak produktów'],
+    ['coffee','☕','Liczniki ekspresu',c=>c.coffee&&c.coffee.on?'Włączone · '+c.coffee.drinks.length+' liczników':'Wyłączone'],
     ['tasks','💪','Zadania specjalne',c=>(c.tasks||[]).length+' '+plural((c.tasks||[]).length,'zadanie','zadania','zadań')],
     ['exp','🏷️','Krótkie terminy',c=>'Przypomnienie '+(c.expWarn==null?10:c.expWarn)+' dni przed']]],
   ['Zespół',[['staff','👥','Pracownicy',c=>c.staff.length+' '+plural(c.staff.length,'osoba','osoby','osób')],
@@ -2556,12 +2677,12 @@ function render(){
   if(route.name==='form'&&!draft)route={name:'home'};
   if(sync.role==='staff'&&route.name==='sch')route={name:'home'};
   if(route.name==='set'&&!cfgEdit)route={name:'home'};
-  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','grafmgr','reset','wastemgr','empcard','contests','annboard','regalmgr','shelfed','practice','practicedone','kudos','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:['practice','practicedone'].includes(route.name)?route.name:'panel'};
+  if(['stats','hist','detail','panel','expmgr','schmgr','auditmgr','taskmgr','swapmgr','grafmgr','reset','wastemgr','kawamgr','empcard','contests','annboard','regalmgr','shelfed','practice','practicedone','kudos','salesmgr','devs','orders'].includes(route.name)&&!mgrOpen()&&!(isDep()&&['expmgr','swapmgr','taskmgr','orders'].includes(route.name)))route={name:'lock',arg:['practice','practicedone'].includes(route.name)?route.name:'panel'};
   if(sync.role==='priv'&&!['home','graf','swap','sch','myhours','mykudos','mycontests','regalme','guide','intro'].concat(isDep()?['exp','expmgr','swapmgr','taskmgr','dtasks','dhist','ddetail','orders']:[]).includes(route.name))route={name:'home'};
   if(isDep()&&route.name==='exp'&&!expBy&&me)expBy=me;
   if(['myhours','mykudos'].includes(route.name)&&(sync.role!=='priv'||!me))route={name:'home'};
   if(sync.role==='priv'){if(!schBy&&me)schBy=me;if(!grMine&&me)grMine=me}
-  const titles={intro:'Jak to działa',orders:'Polecenia na zmianę',devs:'Aplikacja u pracowników',dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',wastemgr:'Straty',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',annboard:'Tablica ogłoszeń',regalmgr:'Regały',shelfed:'Podział półek',regal:'Regały',regalme:'Regały',done:'Zapisano'};
+  const titles={intro:'Jak to działa',orders:'Polecenia na zmianę',devs:'Aplikacja u pracowników',dhist:'Checklisty zmian',ddetail:'Checklista',dtasks:'Zadania – edycja',wastemgr:'Straty',kawamgr:'Kawa',kawa:'Liczniki ekspresu',salesmgr:'Realizacja celów',myhours:'Moje godziny',mykudos:'Moje wyróżnienia',guide:'Ściągawka',kudos:'Wyróżnienia',practice:'Checklista próbna',practicedone:'Checklista próbna',reset:'Dane testowe',graf:'Grafik',grafmgr:'Grafik – edycja',swap:'Zamiany zmian',swapmgr:'Zamiany zmian',taskmgr:'Zadania specjalne',auditmgr:'Audyty Caffe MOYA',sch:'Propozycje do grafiku',schmgr:'Propozycje grafiku',exp:'Krótkie terminy',expmgr:'Krótkie terminy',home:'Zmiana',form:draft?KIND[draft.kind]:'',hist:'Raporty',set:'Ustawienia',lock:'Kierownik',stats:'Ranking',detail:'Raport',panel:'Panel kierownika',annboard:'Tablica ogłoszeń',regalmgr:'Regały',shelfed:'Podział półek',regal:'Regały',regalme:'Regały',done:'Zapisano'};
   $('#title').textContent=titles[route.name]||'';
   $('#back').style.visibility=route.name==='home'?'hidden':'visible';
   prog.hidden=route.name!=='form';
@@ -2580,6 +2701,8 @@ function render(){
     case 'graf':m.innerHTML=grafHTML();break;
     case 'grafmgr':m.innerHTML=grafMgrHTML();break;
     case 'swapmgr':m.innerHTML=swapMgrHTML();break;
+    case 'kawamgr':m.innerHTML=pdfHead('Kawa – ekspres i kasa')+kawaMgrHTML();break;
+    case 'kawa':if(!kwD||!kwOn()){route={name:'home'};return render()}m.innerHTML=kawaHTML();bar.innerHTML='<button class="btn" data-act="kwsave">💾 Zapisz liczniki</button>';break;
     case 'wastemgr':m.innerHTML=pdfHead('Straty gastro')+wasteMgrHTML();break;
     case 'empcard':m.innerHTML=pdfHead('Karta pracownika')+empCardHTML();break;
     case 'contests':m.innerHTML=pdfHead('Konkursy')+contestsHTML();break;
@@ -2894,7 +3017,7 @@ function saveCfg(){
     })).filter(s=>s.items.length);
     if(!lists[kind].length){toast('Lista jest pusta: '+KIND[kind]);return}
   }
-  cfg={depName:c.staff.includes(c.depName)?c.depName:'',goalSplit:clampInt(c.goalSplit==null?70:c.goalSplit,0,100,70),guide:String(c.guide||'').replace(/\r/g,'').trim(),schRules:c.schRules==null?SCH_RULES_DEF:String(c.schRules).replace(/\r/g,'').trim(),fun:c.fun!==false,drawFill:c.drawFill!==false,minCrew:clampInt(c.minCrew,1,30,MIN_CREW_DEF),uOverlap:clampInt(c.uOverlap,0,31,0),waste:(c.waste||[]).filter(w=>String(w.name||'').trim()).map(w=>({id:w.id,name:String(w.name).trim(),goal:w.goal||'',cnt:wCnt(w)})),tasks:saveTasks(c),taskLimit:{D:clampInt((c.taskLimit||{}).D,0,5,1),N:clampInt((c.taskLimit||{}).N,0,5,2)},auditOn:cfg.auditOn!==false,ver:4,listsVer:4,auditVer:AUDIT_VER,bench:c.bench||{},liq:cfg.liq||{},station:String(c.station||'').trim(),mgrHi:String(c.mgrHi||'').trim(),sh0:clampInt(c.sh0,6,8,7),managerPin:pin,staff,randomPhotos:clampInt(c.randomPhotos,0,10,2),photoLimit:clampInt(c.photoLimit,15,900,60),tapGap:clampInt(c.tapGap,0,10,2),expWarn:clampInt(c.expWarn==null?10:c.expWarn,1,60,10),salesPhoto:!!c.salesPhoto,revoked:Array.isArray(c.revoked)?c.revoked.map(String):[],contests:Array.isArray(c.contests)?c.contests:[],announcements:Array.isArray(c.announcements)?c.announcements:[],regalOn:cfg.regalOn!==false,goals,lists};
+  cfg={depName:c.staff.includes(c.depName)?c.depName:'',goalSplit:clampInt(c.goalSplit==null?70:c.goalSplit,0,100,70),guide:String(c.guide||'').replace(/\r/g,'').trim(),schRules:c.schRules==null?SCH_RULES_DEF:String(c.schRules).replace(/\r/g,'').trim(),fun:c.fun!==false,drawFill:c.drawFill!==false,minCrew:clampInt(c.minCrew,1,30,MIN_CREW_DEF),uOverlap:clampInt(c.uOverlap,0,31,0),waste:(c.waste||[]).filter(w=>String(w.name||'').trim()).map(w=>({id:w.id,name:String(w.name).trim(),goal:w.goal||'',cnt:wCnt(w)})),tasks:saveTasks(c),taskLimit:{D:clampInt((c.taskLimit||{}).D,0,5,1),N:clampInt((c.taskLimit||{}).N,0,5,2)},auditOn:cfg.auditOn!==false,ver:4,listsVer:4,auditVer:AUDIT_VER,bench:c.bench||{},liq:cfg.liq||{},...(c.coffee||cfg.coffee?{coffee:saveCoffee(c)}:{}),station:String(c.station||'').trim(),mgrHi:String(c.mgrHi||'').trim(),sh0:clampInt(c.sh0,6,8,7),managerPin:pin,staff,randomPhotos:clampInt(c.randomPhotos,0,10,2),photoLimit:clampInt(c.photoLimit,15,900,60),tapGap:clampInt(c.tapGap,0,10,2),expWarn:clampInt(c.expWarn==null?10:c.expWarn,1,60,10),salesPhoto:!!c.salesPhoto,revoked:Array.isArray(c.revoked)?c.revoked.map(String):[],contests:Array.isArray(c.contests)?c.contests:[],announcements:Array.isArray(c.announcements)?c.announcements:[],regalOn:cfg.regalOn!==false,goals,lists};
   LS.set('pz_cfg',cfg);cfgEdit=null;cfgBase=null;mgrUntil=Date.now()+5*60000;
   toast('✅ Zapisano'+(draft?' – zmiany list obowiązują od następnej checklisty':''));
   if(mgrOpen()){cfgEdit=editCfg();cfgBase=editCfg();setSec=null;edItem=null;route={name:'set'};render();window.scrollTo(0,0)}else go('home');
@@ -2908,13 +3031,14 @@ document.addEventListener('click',async e=>{
     case 'back': if(route.name==='set'&&setSec){setSec=null;edItem=null;render();window.scrollTo(0,0);break}
       if(route.name==='set'){if(cfgEdit&&JSON.stringify(cfgEdit)!==JSON.stringify(cfgBase)&&confirm('Masz niezapisane zmiany w ustawieniach. Zapisać je?')){saveCfg();break}cfgEdit=null}
       if(route.name==='dtasks'){cfgEdit=null;go('taskmgr');break}
+      if(route.name==='kawa'){const ed=kwD&&kwD.edit;if(ed){kwD=null;saveKwD()}go(ed&&mgrOpen()?'kawamgr':'home');break}
       if(route.name==='exp'&&isDep()){go('expmgr');break}
       if(mgrOpen()&&SET_TOOLS.includes(route.name)&&(route.arg==='set'||route.name==='practice')){openSet(route.name==='taskmgr'?'tasks':null);break}
       if(route.name==='empcard'&&route.from==='stats'&&mgrOpen()){go('stats');break}
       if(route.name==='shelfed'&&mgrOpen()){shelfEd=null;go('regalmgr');break}
       if(route.name==='ddetail'){go('dhist');break}
       if(route.name==='sch'&&schMgr){schMgr=false;schDraft=null;go('schmgr');break}
-      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','grafmgr','wastemgr','empcard','contests','annboard','regalmgr','reset','practice','practicedone','kudos','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
+      go(route.name==='detail'?'hist':['hist','stats','set','expmgr','schmgr','auditmgr','taskmgr','swapmgr','grafmgr','wastemgr','kawamgr','empcard','contests','annboard','regalmgr','reset','practice','practicedone','kudos','salesmgr','devs','orders'].includes(route.name)&&mgrOpen()?'panel':route.name==='form'&&draft&&draft.practice&&mgrOpen()?'practice':'home'); break;
     case 'home': if(route.name==='set'){if(cfgEdit&&JSON.stringify(cfgEdit)!==JSON.stringify(cfgBase)&&confirm('Masz niezapisane zmiany w ustawieniach. Zapisać je?')){saveCfg();break}cfgEdit=null;setSec=null} go('home'); break;
     case 'hist': go(mgrOpen()?'hist':'lock','panel'); break;
     case 'panel': go(mgrOpen()?'panel':'lock','panel'); break;
@@ -3121,6 +3245,21 @@ document.addEventListener('click',async e=>{
     case 'conpub': {if(!mgrOpen())return;const c=conList().find(x=>x.id===b.dataset.id);if(c){c.pub=!c.pub;c.at=Date.now();LS.set('pz_cfg',cfg);doSync();render()}break}
     case 'condel': {if(!mgrOpen())return;if(!confirm('Usunąć ten konkurs na stałe?'))return;cfg.contests=conList().filter(x=>x.id!==b.dataset.id);conSel=null;LS.set('pz_cfg',cfg);doSync();render();break}
     case 'empm': {const mk=empMk||todayStr().slice(0,7),d=new Date(+mk.slice(0,4),+mk.slice(5)-1+(+b.dataset.v),1);empMk=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();break}
+    case 'kawamgr': if(!mgrOpen())return;kwDay=null;go('kawamgr');break;
+    case 'kwgo': if(!mgrOpen())return;kwDay=b.dataset.v||b.dataset.id;go('kawamgr');window.scrollTo(0,0);break;
+    case 'kwday': {const y=addDays(todayStr(),-1),D=kwDays(),cur=kwDay||(D.length&&D[D.length-1]<y&&!kawa['s'+D[D.length-1]]?D[D.length-1]:y),n=addDays(cur,+b.dataset.v);if(n>todayStr())return;kwDay=n;render();break}
+    case 'kwsale': {if(!mgrOpen())return;const d=b.dataset.v,o={at:Date.now()},gs=kwFields();let any=false,bad=false;gs.forEach(([g])=>{const n=kwInt(($('[data-kws="'+g+'"]')||{}).value);if(n==null)bad=true;else{o[g]=n;any=true}});
+      if(!any){if(kawa['s'+d]&&confirm('Usunąć sprzedaż za ten dzień?')){delete kawa['s'+d];saveKawa();render()}else toast('Wpisz sprzedaż');return}
+      if(bad){toast('Wpisz wszystkie pola, także 0');return}
+      if(o.SM!=null)o.S=o.SM+o.SL;
+      kawa['s'+d]=o;kwDay=d;saveKawa();syncSoon(300);toast('✅ Zapisano sprzedaż');render();break}
+    case 'kwfix': if(!mgrOpen())return;kwD=null;kwStart(b.dataset.v,true);go('kawa');window.scrollTo(0,0);break;
+    case 'kawa': {const d=kwNight();if(!d||!kwOn())return;kwStart(d,false);go('kawa');window.scrollTo(0,0);break}
+    case 'kwsave': kwSave();break;
+    case 'kwup': {const D=cfgEdit.coffee.drinks,i=+b.dataset.i;if(i>0){[D[i-1],D[i]]=[D[i],D[i-1]];render()}break}
+    case 'kwdel': {const D=cfgEdit.coffee.drinks,i=+b.dataset.i;if(confirm('Usunąć „'+D[i].t+' '+D[i].z+'” z listy?')){D.splice(i,1);render()}break}
+    case 'kwadd': cfgEdit.coffee.drinks.push({id:'k'+uid(),t:'',z:'M',g:'M'});render();{const x=document.querySelectorAll('[data-kwd][data-f="t"]');if(x.length)x[x.length-1].focus()}break;
+    case 'kwwipe': {if(!mgrOpen()||!confirm('Usunąć wszystkie wpisy liczników i sprzedaży kawy?\n\nTego nie da się cofnąć.'))return;kawa={};kwDay=null;saveKawa();syncSoon(300);toast('Usunięto wpisy');render();break}
     case 'wastego': if(!mgrOpen())return;wasteMk=b.dataset.v||b.dataset.id;go('wastemgr');window.scrollTo(0,0);break;
     case 'wastecopy': {const mk=b.dataset.v;try{await navigator.clipboard.writeText('Straty – '+mkName(mk)+' '+mk.slice(0,4)+'\n'+wasteTSV(mk)+'\nRazem\t'+wasteReal(mk).total);toast('Skopiowano zestawienie')}catch(err){toast('Nie udało się skopiować')}break}
     case 'liqdone': {if(!mgrOpen())return;const mk=b.dataset.v,R=wasteReal(mk);if(!confirm('Oznaczyć likwidację za '+mkName(mk)+' jako zrobioną?\n\nRazem: '+R.total+' szt.'))return;liqSave(mk,Date.now());LS.set('pz_cfg',cfg);syncSoon();toast('✅ Zapisano');render();break}
@@ -3267,7 +3406,7 @@ document.addEventListener('click',async e=>{
     case 'wipe':
       if(!confirm('Usunąć CAŁĄ historię, zdjęcia i ustawienia z tego telefonu?'))return;
       if(!confirm('Na pewno? Tego nie da się cofnąć.'))return;
-      ['pz_ack','pz_cfg','pz_set','pz_hist','pz_draft','pz_exp','pz_sched','pz_audit','pz_tstate','pz_regal','pz_swaps','pz_graf','pz_sync','pz_meta','pz_dirty','pz_phq'].forEach(x=>localStorage.removeItem(x));
+      ['pz_ack','pz_cfg','pz_set','pz_hist','pz_draft','pz_exp','pz_sched','pz_audit','pz_tstate','pz_regal','pz_kawa','pz_kawad','pz_swaps','pz_graf','pz_sync','pz_meta','pz_dirty','pz_phq'].forEach(x=>localStorage.removeItem(x));
       try{(await db()).close()}catch(err){}
       indexedDB.deleteDatabase('pz');location.reload();break;
   }
@@ -3275,6 +3414,8 @@ document.addEventListener('click',async e=>{
 
 document.addEventListener('input',e=>{
   const t=e.target,ds=t.dataset;
+  if(kwD&&route.name==='kawa'){if(ds.kw){kwD.v[ds.kw]=t.value;saveKwD();return}if(ds.kwoff){kwD.off[ds.kwoff]=t.value;saveKwD();return}if(ds.kwnote){kwD.note=t.value;saveKwD();return}}
+  if(route.name==='set'&&cfgEdit&&ds.kwd!==undefined&&ds.f==='t'){cfgEdit.coffee.drinks[+ds.kwd].t=t.value;return}
   if(t.id==='e-idx'){
     const v=t.value.trim(),nm=$('#e-name'),hh=$('#e-idxh'),sg=$('#e-sug');if(sg)sg.innerHTML='';
     const fromCat=PRODMAP&&PRODMAP.get(v),fromHist=!fromCat&&exps.slice().reverse().find(x=>x.idx===v);
@@ -3324,6 +3465,11 @@ document.addEventListener('change',e=>{
   if(e.target.dataset&&e.target.dataset.kud){const id=e.target.dataset.kud,i=+e.target.dataset.i;(kudSel[id]=kudSel[id]||[])[i]=e.target.checked;return}
   if(e.target.dataset&&e.target.dataset.reset){resetSel[e.target.dataset.reset]=e.target.checked;return}
   const t=e.target,ds=t.dataset;
+  if(route.name==='set'&&cfgEdit){
+    if(ds.kwon){if(!cfgEdit.coffee)cfgEdit.coffee={on:false,drinks:clone(DEFAULT_COFFEE)};cfgEdit.coffee.on=t.checked;render();return}
+    if(ds.kwall){if(t.value)cfgEdit.coffee.drinks.forEach(k=>{if(k.z===ds.kwall&&k.g!=='C'&&k.g!=='B')k.g=t.value});render();return}
+    if(ds.kwd!==undefined&&ds.f!=='t'){const k=cfgEdit.coffee.drinks[+ds.kwd];if(ds.f==='z'&&k.g===k.z)k.g=t.value;k[ds.f]=t.value;render();return}
+  }
   if(route.name==='set'&&ds.itph!==undefined&&cfgEdit){const [si,ii]=ds.itph.split('.').map(Number),it=cfgEdit.lists[editTab][si].items[ii];it.type=t.checked?'photo':'check';render();return}
   if(route.name==='set'&&ds.itminph!==undefined&&cfgEdit){const [si,ii]=ds.itminph.split('.').map(Number),it=cfgEdit.lists[editTab][si].items[ii];it.minPh=Math.max(1,Math.min(4,+t.value||1));return}
   if(route.name==='set'&&ds.it!==undefined&&ds.f==='type'){render();return}
@@ -3360,7 +3506,7 @@ document.addEventListener('change',e=>{
   }
 });
 
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='mpin'){e.preventDefault();unlock()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.kw){e.preventDefault();const L=[...document.querySelectorAll('[data-kw]')],n=L[L.indexOf(e.target)+1];if(n)n.focus();else e.target.blur();return}if(e.key==='Enter'&&e.target.id==='mpin'){e.preventDefault();unlock()}});
 
 /* ===== porządki ===== */
 async function prune(){
@@ -3386,6 +3532,7 @@ function recs(col){switch(col){
   case 'acks':return Object.entries(acks);
   case 'tst':return [['tst',tst]];
   case 'regal':return Object.entries(regal);
+  case 'kawa':return Object.entries(kawa);
   case 'hist':return hist.map(r=>[r.id,r]);
   case 'exps':return exps.map(e=>[e.id,e]);
   case 'swaps':return swaps.map(x=>[x.id,x]);
@@ -3396,8 +3543,8 @@ function recs(col){switch(col){
   case 'audits':return Object.entries(audits);
   case 'sched':return Object.entries(sched).flatMap(([m,o])=>Object.entries(o||{}).map(([n,v])=>[m+'|'+n,v]));
 }return[]}
-const COLKEY={orders:'pz_orders',devs:'pz_devs',kudos:'pz_kudos',acks:'pz_ack',cfg:'pz_cfg',hist:'pz_hist',exps:'pz_exp',swaps:'pz_swaps',graf:'pz_graf',sched:'pz_sched',audits:'pz_audit',tst:'pz_tstate',regal:'pz_regal'};
-function colVal(c){return {orders,devs,kudos,acks,cfg,hist,exps,swaps,graf,sched,audits,tst,regal}[c]}
+const COLKEY={orders:'pz_orders',devs:'pz_devs',kudos:'pz_kudos',acks:'pz_ack',cfg:'pz_cfg',hist:'pz_hist',exps:'pz_exp',swaps:'pz_swaps',graf:'pz_graf',sched:'pz_sched',audits:'pz_audit',tst:'pz_tstate',regal:'pz_regal',kawa:'pz_kawa'};
+function colVal(c){return {orders,devs,kudos,acks,cfg,hist,exps,swaps,graf,sched,audits,tst,regal,kawa}[c]}
 function flushScan(){if(!syncOn()||!sync.init){scanQ.clear();return}scanQ.forEach(c=>scan(c));scanQ.clear()}
 function scan(col){
   if(sync.role==='priv'&&col!=='swaps'&&col!=='sched'&&col!=='devs'&&!(isDep()&&(col==='exps'||col==='graf'||col==='orders'||(col==='cfg'&&localStorage.getItem('pz_deptask')==='1'))))return;/* prywatny telefon wysyła tylko zamiany i propozycje */
@@ -3424,6 +3571,7 @@ function applyRec(col,id,data){
     case 'graf':if(data)graf[id]=data;else delete graf[id];break;
     case 'audits':if(data)audits[id]=data;else delete audits[id];break;
     case 'regal':if(data)regal[id]=data;else delete regal[id];break;
+    case 'kawa':if(data)kawa[id]=data;else delete kawa[id];break;
     case 'sched':{const p=id.indexOf('|'),m=id.slice(0,p),n=id.slice(p+1);if(!sched[m])sched[m]={};if(data)sched[m][n]=data;else delete sched[m][n];break}
   }
 }
@@ -3451,7 +3599,7 @@ async function api(body){
 }
 function blobToB64(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(b)})}
 async function b64ToBlob(b64){return await (await fetch('data:image/jpeg;base64,'+b64)).blob()}
-const safeRender=()=>{if(['form','set','sch','swap','exp','grafmgr','shelfed'].includes(route.name))needRender=true;else render()};
+const safeRender=()=>{if(['kawa','kawamgr','form','set','sch','swap','exp','grafmgr','shelfed'].includes(route.name))needRender=true;else render()};
 async function doSync(){
   try{devPing()}catch(e){}
   if(!syncOn()||syncing)return;
@@ -3476,6 +3624,8 @@ async function doSync(){
       sync.since=j.now-2000;sync.init=true;LS.set('pz_sync',sync);
       scanAll();safeRender();
     }
+    if(sync.role!=='priv'&&!sync.kv){/* starsza wersja pomijała liczniki – pobierz je raz od nowa */
+      const jk=await api({a:'pull',since:0});if(applyRemote(jk.items.filter(it=>it.col==='kawa'&&!dirty['kawa|'+it.id]),true))safeRender();sync.kv=1;LS.set('pz_sync',sync)}
     if(sync.role==='priv'&&sync.fv!==2&&Date.now()-(sync.fvAt||0)>6e5){/* po aktualizacji serwera pobierz ustawienia i regały od nowa */
       const jf=await api({a:'pull',since:0}),its=jf.items.filter(it=>(it.col==='cfg'||it.col==='regal')&&!dirty[it.col+'|'+it.id]);
       if(applyRemote(its,true))safeRender();
