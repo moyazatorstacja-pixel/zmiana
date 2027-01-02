@@ -435,7 +435,7 @@ const DEFAULT_TASKS=[
 const DEFAULT_WASTE=[{id:'w1',name:'Kiełbaski (hot dog)',goal:'g1'},{id:'w2',name:'Bułki',goal:''},{id:'w3',name:'Zapiekanki',goal:'g3'},{id:'w4',name:'Kanapki',goal:'g4'},{id:'w5',name:'Ciastka / wypieki',goal:''}];
 const DEFAULT_GOALS=[{id:'g1',name:'Hot dog',target:null},{id:'g2',name:'Kawa',target:null},{id:'g3',name:'Zapiekanki',target:null},{id:'g4',name:'Kanapki',target:null}];
 const DELIVERIES=['Paliwo','Towar sklep','Caffe MOYA','Inna'];
-const APP_VER='4.26',APP_DATE='02.01.2027';
+const APP_VER='4.28',APP_DATE='02.01.2027';
 const KEEP_PHOTOS_DAYS=30, KEEP_REPORTS=400, FRESH_MS=10*60000, FAST_GAP=2000;
 const clone=o=>JSON.parse(JSON.stringify(o));
 const KIND={start:'Przyjęcie zmiany',end:'Zdanie zmiany',audit:'Audyt Caffe MOYA'};
@@ -2024,12 +2024,14 @@ function liqAlert(){
 /* ===== Liczniki ekspresu do kawy – stan o północy i porównanie ze sprzedażą =====
    kawa['c'+dzień] – stan liczników na koniec dnia (spisuje nocka), kawa['s'+dzień] – sprzedaż z kasy (wpisuje kierownik).
    Dwa osobne wpisy, żeby telefon służbowy i laptop nie nadpisywały się nawzajem. */
-const KW_G=[['M','Małe'],['L','Duże'],['S','Własny kubek'],['C','Napój czekoladowy'],['B','Babyccino']],KW_FROM=23.5;
-const DEFAULT_COFFEE=[['Podwójne Espresso','M'],['Napój Czekoladowy Zimne mleko','ML','C'],['Napój Czekoladowy','MSL','C'],['Mocha Zimne mleko','MSL'],['Mocha','MSL'],['Latte Zimne mleko','MSL'],['Latte','MSL'],['Kawa z Mlekiem Zimne mleko','MSL'],['Kawa z Mlekiem','MSL'],['Kawa Czarna','MSL'],['Gorąca Woda','M','-'],['Flat White Zimne mleko','ML'],['Flat White','MSL'],['Espresso Macchiato','M'],['Espresso','M'],['Cappuccino Zimne mleko','ML'],['Cappuccino','MSL'],['Babyccino','M','B']]
-  .flatMap(([t,z,g],i)=>z.split('').map(x=>({id:'k'+(i+1)+x,t,z:x,g:g||x})));
+const KW_G=[['M','Małe'],['L','Duże'],['S','Własny kubek']],KW_FROM=23.5;
+const DEFAULT_COFFEE=[['Podwójne Espresso','M'],['Napój Czekoladowy Zimne mleko','ML','M'],['Napój Czekoladowy','MSL','M'],['Mocha Zimne mleko','MSL'],['Mocha','MSL'],['Latte Zimne mleko','MSL'],['Latte','MSL'],['Kawa z Mlekiem Zimne mleko','MSL'],['Kawa z Mlekiem','MSL'],['Kawa Czarna','MSL'],['Gorąca Woda','M','-'],['Flat White Zimne mleko','ML'],['Flat White','MSL'],['Espresso Macchiato','M'],['Espresso','M'],['Cappuccino Zimne mleko','ML'],['Cappuccino','MSL'],['Babyccino','M']]
+  .flatMap(([t,z,g],i)=>z.split('').map(x=>({id:'k'+(i+1)+x,t,z:x,g:g==='-'||!g||x!=='S'?g||x:'S'})));
 let kawa=LS.get('pz_kawa',{}),kwD=LS.get('pz_kawad',null),kwDay=null,kwOpen=null;
 const saveKawa=()=>LS.set('pz_kawa',kawa),saveKwD=()=>{if(kwD)LS.set('pz_kawad',kwD);else localStorage.removeItem('pz_kawad')};
-const kwOn=()=>!!(cfg.coffee&&cfg.coffee.on&&(cfg.coffee.drinks||[]).length),kwDrinks=()=>(cfg.coffee&&cfg.coffee.drinks)||[];
+const kwOn=()=>!!(cfg.coffee&&cfg.coffee.on&&(cfg.coffee.drinks||[]).length),kwDrinks=()=>kwNorm((cfg.coffee&&cfg.coffee.drinks)||[]);
+/* napój czekoladowy i Babyccino kasa liczy jako małą kawę (do 4.27 miały osobne wiersze C i B) */
+const kwNorm=D=>{D.forEach(k=>{if(k.g==='C'||k.g==='B')k.g=k.z==='S'?'S':'M'});return D},kwOldM=o=>(+o.C||0)+(+o.B||0);
 const kwDays=()=>Object.keys(kawa).filter(k=>k[0]==='c'&&kawa[k]).map(k=>k.slice(1)).sort();
 const kwPrev=d=>kwDays().filter(x=>x<d).pop()||null,kwNext=d=>kwDays().find(x=>x>d)||null;
 const kwN=v=>Number(v).toLocaleString('pl-PL'),kwInt=x=>{const t=String(x==null?'':x).replace(/\D/g,'');return t===''?null:+t};
@@ -2045,21 +2047,26 @@ function kwCalc(d){
   const P=kawa['c'+p],days=[],R={d,p,g:{},rows:[],neg:0};for(let x=addDays(p,1);x<=d;x=addDays(x,1))days.push(x);
   R.days=days;KW_G.forEach(([g])=>{R.g[g]={n:0,off:0,sale:0,used:false}});
   kwDrinks().forEach(k=>{const a=P.v[k.id],b=C.v[k.id];if(a==null||b==null){R.nw=(R.nw||0)+1;return}const n=b-a;if(n<0)R.neg++;R.rows.push({...k,n,a,b});if(R.g[k.g]){R.g[k.g].n+=n;R.g[k.g].used=true}});
-  KW_G.forEach(([g])=>{R.g[g].off=+((C.off||{})[g])||0});
+  KW_G.forEach(([g])=>{R.g[g].off=(+((C.off||{})[g])||0)+(g==='M'?kwOldM(C.off||{}):0)});
   R.miss=days.filter(x=>!kawa['s'+x]);R.ready=!R.miss.length;
   /* sprzedaż tylko dla wierszy, które są na liście; kubek przełączony na „małą” albo „dużą” przechodzi do tego wiersza */
-  const on=new Set(kwGs().map(x=>x[0])),cupTo=on.has('S')?'S':(kwDrinks().find(k=>k.z==='S'&&k.g!=='C'&&k.g!=='B')||{}).g;
-  days.forEach(x=>{const o=kawa['s'+x];if(o)KW_G.forEach(([g])=>{const t=g==='S'?cupTo:g;if(on.has(t))R.g[t].sale+=+o[g]||0})});
+  const on=new Set(kwGs().map(x=>x[0])),cupTo=on.has('S')?'S':(kwDrinks().find(k=>k.z==='S')||{}).g;
+  days.forEach(x=>{const o=kawa['s'+x];if(o)KW_G.forEach(([g])=>{const t=g==='S'?cupTo:g;if(on.has(t))R.g[t].sale+=(+o[g]||0)+(g==='M'?kwOldM(o):0)})});
   KW_G.forEach(([g])=>{if(!on.has(g))R.g[g].off=0});
   /* licznik spadł (błąd wpisu albo wyzerowany ekspres) – nie wliczaj tego okresu do sum */
   R.ok=R.ready&&!R.neg;
   R.n=0;R.off=0;R.sale=0;KW_G.forEach(([g])=>{const o=R.g[g];o.diff=o.n-o.off-o.sale;R.n+=o.n;R.off+=o.off;R.sale+=o.sale});R.diff=R.n-R.off-R.sale;
-  R.swap=R.g.M.diff<0&&R.g.L.diff>0?Math.min(-R.g.M.diff,R.g.L.diff):R.g.M.diff>0&&R.g.L.diff<0?-Math.min(R.g.M.diff,-R.g.L.diff):0;
-  /* kasa: własny kubek, a na ekspresie wciśnięte M albo L – w sumie się zgadza */
-  R.cup=0;if(R.g.S.used&&R.g.S.diff<0){const left=Math.max(0,R.g.M.diff+R.g.L.diff);R.cup=Math.min(-R.g.S.diff,left)}
+  /* klienci sami wciskają przyciski (tu .diff = ekspres minus kasa):
+     zapłacona duża, zrobione 2 małe → M+2, L−1 (dbl); zapłacona duża, zrobiona 1 mała → M+1, L−1 (swap<0); zapłacona mała, zrobiona duża → M−1, L+1 (swap>0) */
+  {const m=R.g.M.diff,l=R.g.L.diff;R.dbl=0;R.swap=0;
+    if(m>0&&l<0){R.dbl=Math.max(0,Math.min(m+l,-l));R.swap=-Math.max(0,Math.min(m-2*R.dbl,-l-R.dbl))}
+    else if(m<0&&l>0)R.swap=Math.min(-m,l);
+    R.left=R.diff-R.dbl;
+    /* kasa: własny kubek, a na ekspresie wciśnięte M albo L – w sumie się zgadza */
+    R.cup=R.g.S.used&&R.g.S.diff<0?Math.min(-R.g.S.diff,Math.max(0,m+l-R.dbl)):0}
   return R;
 }
-const kwSum=L=>L.reduce((a,x)=>({n:a.n+x.n,off:a.off+x.off,sale:a.sale+x.sale,diff:a.diff+x.diff,c:a.c+1}),{n:0,off:0,sale:0,diff:0,c:0});
+const kwSum=L=>L.reduce((a,x)=>({n:a.n+x.n,off:a.off+x.off,sale:a.sale+x.sale,diff:a.diff+x.diff,dbl:a.dbl+x.dbl,left:a.left+x.left,c:a.c+1}),{n:0,off:0,sale:0,diff:0,dbl:0,left:0,c:0});
 const kwGs=()=>KW_G.filter(([g])=>kwDrinks().some(k=>k.g===g));
 /* pola sprzedaży: kasa dzieli własny kubek na mały i duży, ekspres ma na niego jeden licznik – dlatego sumujemy */
 const kwFields=()=>kwGs().flatMap(([g,l])=>g==='S'?[['SM','Kubek własny mały'],['SL','Kubek własny duży']]:[[g,l]]);
@@ -2085,7 +2092,7 @@ function kwHomeCard(){
 }
 function kwStart(d,edit){
   if(kwD&&kwD.d===d&&!!kwD.edit===!!edit)return;const C=kawa['c'+d],v={};if(C)kwDrinks().forEach(k=>{const p=kwPrev(d),a=p?kawa['c'+p].v[k.id]:null;if(C.v[k.id]!=null&&C.v[k.id]!==a)v[k.id]=String(C.v[k.id])});
-  kwD={d,edit:!!edit,v,off:Object.assign({},C&&C.off),note:C&&C.note||''};saveKwD();
+  kwD={d,edit:!!edit,v,off:C&&C.off?{...C.off,...(kwOldM(C.off)?{M:(+C.off.M||0)+kwOldM(C.off),C:0,B:0}:{})}:{},note:C&&C.note||''};saveKwD();
 }
 function kawaHTML(){
   const D=kwD,p=kwPrev(D.d),P=p?kawa['c'+p].v:{};
@@ -2116,13 +2123,13 @@ function kwSave(){
 /* --- panel --- */
 /* który dzień pokazać na start: wczoraj, a jeśli ostatni spisany dzień czeka na sprzedaż – ten dzień (ale nie pierwszy stan) */
 function kwDef(){const y=addDays(todayStr(),-1),D=kwDays(),l=D[D.length-1];return D.length>1&&l<y&&!kawa['s'+l]?l:y}
-function kwRowTxt(R){return R.first?'Pierwszy stan – od niego liczymy':R.neg?'⚠️ Licznik spadł – popraw liczniki':!R.ready?'Ekspres '+(R.n-R.off)+' · brak sprzedaży z kasy':'Ekspres '+(R.n-R.off)+' · kasa '+R.sale}
+function kwRowTxt(R){return R.first?'Pierwszy stan – od niego liczymy':R.neg?'⚠️ Licznik spadł – popraw liczniki':!R.ready?'Ekspres '+(R.n-R.off)+' · brak sprzedaży z kasy':'Ekspres '+(R.n-R.off)+' · kasa '+R.sale+(R.dbl?' · różnica '+kwSg(-R.diff)+', w tym '+R.dbl+'× 2 małe zamiast dużej':'')}
 function kawaMgrHTML(){
   if(!kwOn())return '<div class="card mut">Liczniki ekspresu są wyłączone. Włączysz je w Ustawienia → ☕ Liczniki ekspresu.</div>';
   const yd=addDays(todayStr(),-1),days=kwDays(),d=kwDay||kwDef(),base=days.length&&d<=days[0],S=kawa['s'+d]||{},gs=kwGs();
   let h='<div class="card noprint"><div class="seg"><button class="segb" data-act="kwday" data-v="-1" aria-label="Poprzedni dzień">‹</button><button class="segb on" style="flex:3">'+new Date(d+'T12:00').toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'long'})+'</button><button class="segb" data-act="kwday" data-v="1" aria-label="Następny dzień"'+(d>=todayStr()?' disabled':'')+'>›</button></div></div>';
   if(base)h+='<div class="card mut noprint">🧾 Sprzedaży za ten dzień nie wpisujesz. Liczymy od '+fmtD(addDays(days[0],1)).slice(0,5)+'.</div>';
-  else h+='<div class="card noprint"><h2>🧾 Sprzedaż z kasy</h2><div class="mut small">Cała doba 0:00–24:00'+(gs.some(x=>x[0]==='S')?', z raportu z osobnym własnym kubkiem':'')+'.</div><div class="grid2" style="margin:8px 0 0">'+kwFields().map(([g,l])=>'<label class="fld">'+l+'<input data-kws="'+g+'" inputmode="numeric" maxlength="5" value="'+(S[g]!=null?S[g]:'')+'"></label>').join('')+'</div><button class="btn sm" data-act="kwsale" data-v="'+d+'">💾 Zapisz sprzedaż</button></div>';
+  else h+='<div class="card noprint"><h2>🧾 Sprzedaż z kasy</h2><div class="mut small">Cała doba 0:00–24:00'+(gs.some(x=>x[0]==='S')?', z raportu z osobnym własnym kubkiem':'')+'.</div><div class="grid2" style="margin:8px 0 0">'+kwFields().map(([g,l])=>'<label class="fld">'+l+'<input data-kws="'+g+'" inputmode="numeric" maxlength="5" value="'+(S[g]!=null?S[g]+(g==='M'?kwOldM(S):0):'')+'"></label>').join('')+'</div><button class="btn sm" data-act="kwsale" data-v="'+d+'">💾 Zapisz sprzedaż</button></div>';
   const C=kawa['c'+d],n=C?d:kwNext(d),R=n?kwCalc(n):null;
   if(!C&&d<todayStr())h+='<div class="card noprint"><h2>☕ Brak liczników</h2><div class="mut small">Nocka nie spisała stanu z północy po tym dniu. Jeśli masz go na zdjęciu albo kartce, wpisz go sam.</div><button class="btn ghost sm" data-act="kwfix" data-v="'+d+'">✏️ Wpisz liczniki</button></div>';
   if(!C&&!(R&&!R.first))h+='';
@@ -2133,18 +2140,19 @@ function kawaMgrHTML(){
       gs.map(([g,l])=>{const o=R.g[g];return '<tr><td>'+l+'</td><td>'+o.n+'</td>'+(R.off?'<td>'+(o.off||'–')+'</td>':'')+'<td>'+(R.ready?o.sale:'–')+'</td><td>'+(R.ready?'<b>'+kwSg(-o.diff)+'</b>':'–')+'</td></tr>'}).join('')+
       '<tr><td><b>Razem</b></td><td><b>'+R.n+'</b></td>'+(R.off?'<td><b>'+R.off+'</b></td>':'')+'<td><b>'+(R.ready?R.sale:'–')+'</b></td><td><b>'+(R.ready?kwSd(R.diff):'–')+'</b></td></tr></table></div>'+
       (R.neg?'':!R.ready?'<div class="small" style="margin-top:8px">✍️ Wpisz sprzedaż: <b>'+R.miss.map(x=>fmtD(x).slice(0,5)).join(', ')+'</b></div>':
-        (R.swap?'<div class="small" style="margin-top:8px">🔁 <b>Możliwe: '+Math.abs(R.swap)+' '+(R.swap>0?plural(R.swap,'duża nabita jako mała','duże nabite jako małe','dużych nabitych jako małe'):plural(-R.swap,'mała nabita jako duża','małe nabite jako duże','małych nabitych jako duże'))+'</b></div>':'')+
+        (R.dbl?'<div class="small" style="margin-top:8px">☕☕ <b>Możliwe: '+R.dbl+' '+plural(R.dbl,'raz','razy','razy')+' zapłacono za dużą, a zrobiono 2 małe</b></div>':'')+
+        (R.swap?'<div class="small" style="margin-top:8px">🔁 <b>Możliwe: '+Math.abs(R.swap)+' '+plural(Math.abs(R.swap),'raz','razy','razy')+' zapłacono za '+(R.swap>0?'małą, a zrobiono dużą':'dużą, a zrobiono małą')+'</b></div>':'')+
         (R.cup?'<div class="small" style="margin-top:8px">🥤 <b>Możliwe: '+R.cup+' '+plural(R.cup,'kawa','kawy','kaw')+' do własnego kubka</b> z przycisku M lub L zamiast S</div>':'')+
-        (R.diff>0?'<div class="small" style="margin-top:8px">❓ <b>Sprzedano o '+R.diff+' mniej</b>, niż wydał ekspres</div>':R.diff<0?'<div class="small" style="margin-top:8px">❓ <b>Sprzedano o '+(-R.diff)+' więcej</b>, niż wydał ekspres – sprawdź wpis i godzinę spisania</div>':'<div class="small" style="margin-top:8px">✅ Zgadza się</div>'))+
+        (R.diff>0?'<div class="small" style="margin-top:8px">'+(R.dbl&&!R.left?'✅ <b>Różnica '+kwSg(-R.diff)+' wyjaśniona</b> – duże zrobione jako 2 małe':'❓ <b>Sprzedano o '+R.diff+' mniej</b>, niż wydał ekspres'+(R.dbl?'. Po odjęciu dużych zrobionych jako 2 małe zostaje <b>'+kwSg(-R.left)+'</b>':''))+'</div>':R.diff<0?'<div class="small" style="margin-top:8px">❓ <b>Sprzedano o '+(-R.diff)+' więcej</b>, niż wydał ekspres – sprawdź wpis i godzinę spisania</div>':'<div class="small" style="margin-top:8px">✅ Zgadza się</div>'))+
       (R.nw?'<div class="mut small" style="margin-top:8px">'+R.nw+' '+plural(R.nw,'nowy napój','nowe napoje','nowych napojów')+' na liście – liczone od następnego wpisu.</div>':'')+
       (R.neg?'<div class="small" style="margin-top:8px;color:var(--bad)">⚠️ '+R.neg+' '+plural(R.neg,'licznik spadł','liczniki spadły','liczników spadło')+': '+R.rows.filter(x=>x.n<0).slice(0,3).map(x=>esc(x.t)+' '+x.z+' ('+kwN(x.a)+' → '+kwN(x.b)+')').join(', ')+'. To błąd wpisu w tym albo poprzednim dniu. Dopóki go nie poprawisz, dzień nie wchodzi do sum.</div>':'')+kwOddHTML(R)+kwMeta(n)+'</div>';
     h+='<details class="card"'+(kwOpen===n?' open':'')+'><summary><b>Napoje w tym okresie</b></summary><div style="margin-top:8px">'+R.rows.filter(x=>x.n).sort((a,b)=>b.n-a.n).map(x=>'<div class="row"><div class="lbl">'+esc(x.t)+' <b>'+x.z+'</b>'+(x.g==='-'?' <span class="mut small">nie liczone</span>':'')+'</div><b>'+x.n+'</b></div>').join('')+'</div></details>';
   }
   const calc=days.map(kwCalc).filter(x=>x&&!x.first),all=calc.filter(x=>x.ok),mk=d.slice(0,7),w=kwSum(all.filter(x=>x.d>addDays(d,-7)&&x.d<=d)),m=kwSum(all.filter(x=>x.d.slice(0,7)===mk));
-  if(m.c||w.c)h+='<div class="card"><h2>📊 Podsumowanie</h2><div class="scroll"><table class="tbl"><tr><th></th><th>Ekspres</th><th>Kasa</th><th>Różnica</th></tr>'+[['7 dni do '+fmtD(d).slice(0,5),w],[mkName(mk),m]].map(([l,x])=>'<tr><td>'+esc(l)+'</td><td>'+(x.n-x.off)+'</td><td>'+x.sale+'</td><td><b>'+kwSd(x.diff)+'</b></td></tr>').join('')+'</table></div>'+(()=>{const q=calc.filter(x=>!x.ok&&x.d.slice(0,7)===mk);return q.length?'<div class="small" style="margin-top:8px">⚠️ Bez '+q.map(x=>fmtD(x.d).slice(0,5)).join(', ')+' – '+(q.some(x=>x.neg)?'brak sprzedaży albo błąd licznika':'brak sprzedaży z kasy')+'.</div>':''})()+'<div class="mut small" style="margin-top:8px">Patrz na tydzień, nie na jeden dzień – kawy z okolic północy przechodzą między dobami.</div></div>';
+  if(m.c||w.c)h+='<div class="card"><h2>📊 Podsumowanie</h2><div class="scroll"><table class="tbl"><tr><th></th><th>Ekspres</th><th>Kasa</th><th>Różnica</th><th>Zostaje</th></tr>'+[['7 dni do '+fmtD(d).slice(0,5),w],[mkName(mk),m]].map(([l,x])=>'<tr><td>'+esc(l)+'</td><td>'+(x.n-x.off)+'</td><td>'+x.sale+'</td><td>'+kwSg(-x.diff)+'</td><td><b>'+kwSd(x.left)+'</b></td></tr>').join('')+'</table></div>'+(m.dbl||w.dbl?'<div class="mut small" style="margin-top:8px">Zostaje = różnica bez dużych, które klienci mogli zrobić jako 2 małe ('+esc(mkName(mk))+': '+m.dbl+').</div>':'')+(()=>{const q=calc.filter(x=>!x.ok&&x.d.slice(0,7)===mk);return q.length?'<div class="small" style="margin-top:8px">⚠️ Bez '+q.map(x=>fmtD(x.d).slice(0,5)).join(', ')+' – '+(q.some(x=>x.neg)?'brak sprzedaży albo błąd licznika':'brak sprzedaży z kasy')+'.</div>':''})()+'<div class="mut small" style="margin-top:8px">Patrz na tydzień, nie na jeden dzień – kawy z okolic północy przechodzą między dobami.</div></div>';
   h+=kwPplHTML(mk)+kwMonthsHTML();
   const L=days.filter(x=>x.slice(0,7)===mk).reverse();
-  if(L.length)h+='<div class="card noprint"><h2>🗓️ Dni – '+esc(mkName(mk))+'</h2>'+L.map(x=>{const Q=kwCalc(x);return '<button class="hi" data-act="kwgo" data-v="'+x+'"><span class="t"><b>'+new Date(x+'T12:00').toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'numeric'})+'</b><br><span class="mut small">'+kwRowTxt(Q)+'</span></span><b>'+(Q.first||!Q.ok?'–':kwSd(Q.diff))+'</b></button>'}).join('')+'</div>';
+  if(L.length)h+='<div class="card noprint"><h2>🗓️ Dni – '+esc(mkName(mk))+'</h2>'+L.map(x=>{const Q=kwCalc(x);return '<button class="hi" data-act="kwgo" data-v="'+x+'"><span class="t"><b>'+new Date(x+'T12:00').toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'numeric'})+'</b><br><span class="mut small">'+kwRowTxt(Q)+'</span></span><b>'+(Q.first||!Q.ok?'–':kwSd(Q.left))+'</b></button>'}).join('')+'</div>';
   return h+pdfBtn();
 }
 /* kawa wg osób: różnica z doby liczy się każdemu, kto wtedy pracował, proporcjonalnie do godzin zmiany w tej dobie
@@ -2153,7 +2161,7 @@ const KW_MIN=8;
 function kwCrewOf(k){const x=doneFor('end',k)||doneFor('start',k);return x?[...new Set(recCrew(x))]:(crewOf(keyDate(k),keySh(k))||[])}
 function kwPpl(mk){
   const L=kwDays().map(kwCalc).filter(x=>x&&!x.first&&x.ok&&x.d.slice(0,7)===mk),P={};let sum=0,nd=0;
-  L.forEach(R=>{const v=R.diff/R.days.length;R.days.forEach(x=>{sum+=v;nd++;
+  L.forEach(R=>{const v=R.left/R.days.length;R.days.forEach(x=>{sum+=v;nd++;
     [[addDays(x,-1)+'N',SH0()],[x+'D',12],[x+'N',12-SH0()]].forEach(([k,h])=>kwCrewOf(k).forEach(n=>{const o=P[n]||(P[n]={s:0,h:0,sh:new Set()});o.s+=v*h;o.h+=h;o.sh.add(k)}))})});
   const avg=nd?sum/nd:0;
   return{days:nd,avg,ppl:Object.entries(P).map(([n,o])=>{const per=o.s/o.h,ex=per-avg,c=o.sh.size;return{n,per,ex,c,lv:c<KW_MIN?0:ex>=1?3:ex>=.5?2:1}}).sort((a,b)=>(b.lv?1:0)-(a.lv?1:0)||b.ex-a.ex)};
@@ -2161,14 +2169,14 @@ function kwPpl(mk){
 const kwF=x=>x>=.05?'+'+f1(x):x<=-.05?'−'+f1(-x):'0';
 function kwPplHTML(mk){
   const W=kwPpl(mk);if(!W.ppl.length)return '';
-  return '<div class="card"><h2>👤 Kawa wg osób</h2><div class="mut small">Różnica na dobę w dniach, gdy dana osoba pracowała, na tle średniej stacji (<b>'+kwF(-W.avg)+'</b>). Minus = przy tej osobie brakuje w kasie więcej kaw niż zwykle.</div>'+
+  return '<div class="card"><h2>👤 Kawa wg osób</h2><div class="mut small">Różnica na dobę w dniach, gdy dana osoba pracowała, na tle średniej stacji (<b>'+kwF(-W.avg)+'</b>). Minus = przy tej osobie brakuje w kasie więcej kaw niż zwykle. Duże zrobione jako 2 małe są już odjęte.</div>'+
     W.ppl.map(o=>{const c=LVC[o.lv];return '<div class="row"><div class="lbl"><b>'+esc(o.n)+'</b> <span class="mut small">'+kwF(-o.per)+' na dobę · '+o.c+' zm.</span></div><span class="badge" style="background:'+c[0]+';color:'+c[1]+'">'+(o.lv?kwF(-o.ex):'za mało zmian')+'</span></div>'}).join('')+
     '<div class="mut small" style="margin-top:8px">To wskazówka, nie dowód: w jednej dobie pracują trzy ekipy i różnica liczy się wszystkim. Ocena od '+KW_MIN+' zmian.</div></div>';
 }
 function kwMonthsHTML(){
   const M={};kwDays().map(kwCalc).forEach(x=>{if(x&&!x.first&&x.ok)(M[x.d.slice(0,7)]=M[x.d.slice(0,7)]||[]).push(x)});const K=Object.keys(M).sort().reverse().slice(0,12),cm=todayStr().slice(0,7);
   if(!K.length)return '';
-  return '<div class="card noprint"><h2>📅 Miesiąc po miesiącu</h2><div class="mut small">Każdy miesiąc osobno, od zera.</div><div style="height:8px"></div>'+K.map(k=>{const x=kwSum(M[k]);return '<button class="hi" data-act="kwgo" data-v="'+M[k][M[k].length-1].d+'"><span class="t"><b>'+esc(mkName(k))+' '+k.slice(0,4)+'</b><br><span class="mut small">Ekspres '+(x.n-x.off)+' · kasa '+x.sale+(k===cm?' · w toku':'')+'</span></span><b>'+kwSd(x.diff)+'</b></button>'}).join('')+'</div>';
+  return '<div class="card noprint"><h2>📅 Miesiąc po miesiącu</h2><div class="mut small">Każdy miesiąc osobno, od zera.</div><div style="height:8px"></div>'+K.map(k=>{const x=kwSum(M[k]);return '<button class="hi" data-act="kwgo" data-v="'+M[k][M[k].length-1].d+'"><span class="t"><b>'+esc(mkName(k))+' '+k.slice(0,4)+'</b><br><span class="mut small">Ekspres '+(x.n-x.off)+' · kasa '+x.sale+(x.dbl?' · różnica '+kwSg(-x.diff):'')+(k===cm?' · w toku':'')+'</span></span><b>'+kwSd(x.left)+'</b></button>'}).join('')+'</div>';
 }
 function kwOddHTML(R){const o=kwOdd(R),f=k=>esc(k.t)+' '+k.z;if(!o.hi.length&&!o.zero.length)return '';
   return '<div class="small" style="margin-top:8px">👀 <b>Nietypowe:</b> '+o.hi.map(k=>f(k)+' <b>+'+k.n+'</b> (dużo)').concat(o.zero.map(k=>f(k)+' <b>0</b> ('+kwAbout(k.e)+')')).join(', ')+'. Warto sprawdzić wpis.</div>'}
@@ -2183,15 +2191,15 @@ function kwAlert(){
   return null;
 }
 /* --- ustawienia --- */
-function saveCoffee(c){const o=c.coffee;if(!o)return cfg.coffee;return{on:!!o.on,drinks:(o.drinks||[]).filter(k=>String(k.t||'').trim()).map(k=>({id:k.id,t:String(k.t).replace(/\s+/g,' ').trim(),z:k.z,g:['M','L','S','C','B','-'].includes(k.g)?k.g:k.z}))}}
+function saveCoffee(c){const o=c.coffee;if(!o)return cfg.coffee;return{on:!!o.on,drinks:(o.drinks||[]).filter(k=>String(k.t||'').trim()).map(k=>({id:k.id,t:String(k.t).replace(/\s+/g,' ').trim(),z:k.z,g:['M','L','S','-'].includes(k.g)?k.g:k.z==='S'?'S':'M'}))}}
 function kwSetHTML(c){
-  const o=c.coffee||{on:false,drinks:[]},D=o.drinks||[];
+  const o=c.coffee||{on:false,drinks:[]},D=kwNorm(o.drinks||[]);
   let h='<div class="card"><h2>☕ Liczniki ekspresu</h2><label class="chk"><input type="checkbox" data-kwon="1"'+(o.on?' checked':'')+'> <span><b>Włączone</b><br><span class="mut small">Nocka spisuje liczniki od 23:30, Ty wpisujesz sprzedaż w Panel → Wyniki → Kawa</span></span></label></div>';
   if(!D.length)return h;
-  const sg=[...new Set(D.filter(k=>k.z==='S'&&k.g!=='C'&&k.g!=='B').map(k=>k.g))];
+  const sg=[...new Set(D.filter(k=>k.z==='S').map(k=>k.g))];
   h+='<div class="card"><h2>🥤 Własny kubek (S)</h2><label class="fld">Jak nabija go kasa?<select data-kwall="S">'+(sg.length>1?'<option value="" selected>różnie</option>':'')+[['S','Osobno – mały i duży razem'],['M','Jako małą'],['L','Jako dużą'],['-','Nie liczyć']].map(([v,l])=>'<option value="'+v+'"'+(sg.length===1&&sg[0]===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label></div>';
   h+='<div class="card"><h2>📋 Napoje<span class="cnt">'+D.length+'</span></h2><div class="mut small">Nazwy i kolejność jak na ekranie ekspresu. „Liczyć jako” decyduje, z czym porównujemy w kasie.</div>'+D.map((k,i)=>'<div class="eds"><div class="ed"><input data-kwd="'+i+'" data-f="t" value="'+esc(k.t)+'" placeholder="Nazwa z ekspresu"><button class="xb" data-act="kwup" data-i="'+i+'" aria-label="W górę"'+(i?'':' disabled')+'>↑</button><button class="xb" data-act="kwdel" data-i="'+i+'" aria-label="Usuń">✕</button></div>'+
-    '<div class="ed"><select data-kwd="'+i+'" data-f="z" aria-label="Rozmiar" style="flex:0 0 74px">'+['S','M','L'].map(z=>'<option'+(k.z===z?' selected':'')+'>'+z+'</option>').join('')+'</select><span class="small mut" style="white-space:nowrap">liczyć jako</span><select data-kwd="'+i+'" data-f="g" aria-label="Liczyć jako">'+[['M','mała'],['L','duża'],['S','własny kubek'],['C','napój czekoladowy'],['B','Babyccino'],['-','nie liczyć']].map(([v,l])=>'<option value="'+v+'"'+(k.g===v?' selected':'')+'>'+l+'</option>').join('')+'</select></div></div>').join('')+
+    '<div class="ed"><select data-kwd="'+i+'" data-f="z" aria-label="Rozmiar" style="flex:0 0 74px">'+['S','M','L'].map(z=>'<option'+(k.z===z?' selected':'')+'>'+z+'</option>').join('')+'</select><span class="small mut" style="white-space:nowrap">liczyć jako</span><select data-kwd="'+i+'" data-f="g" aria-label="Liczyć jako">'+[['M','mała'],['L','duża'],['S','własny kubek'],['-','nie liczyć']].map(([v,l])=>'<option value="'+v+'"'+(k.g===v?' selected':'')+'>'+l+'</option>').join('')+'</select></div></div>').join('')+
     '<button class="btn ghost sm" data-act="kwadd">＋ Dodaj napój</button></div>';
   if(kwDays().length)h+='<div class="card"><h2>🧹 Wpisy próbne</h2><div class="mut small">Usuwa wszystkie zapisane liczniki i sprzedaż kawy. Lista napojów zostaje.</div><button class="btn ghost sm" style="color:var(--bad)" data-act="kwwipe">Usuń wpisy ('+kwDays().length+')</button></div>';
   return h;
@@ -3559,7 +3567,7 @@ document.addEventListener('change',e=>{
   const t=e.target,ds=t.dataset;
   if(route.name==='set'&&cfgEdit){
     if(ds.kwon){if(!cfgEdit.coffee)cfgEdit.coffee={on:false,drinks:clone(DEFAULT_COFFEE)};cfgEdit.coffee.on=t.checked;render();return}
-    if(ds.kwall){if(t.value)cfgEdit.coffee.drinks.forEach(k=>{if(k.z===ds.kwall&&k.g!=='C'&&k.g!=='B')k.g=t.value});render();return}
+    if(ds.kwall){if(t.value)cfgEdit.coffee.drinks.forEach(k=>{if(k.z===ds.kwall)k.g=t.value});render();return}
     if(ds.kwd!==undefined&&ds.f!=='t'){const k=cfgEdit.coffee.drinks[+ds.kwd];if(ds.f==='z'&&k.g===k.z)k.g=t.value;k[ds.f]=t.value;render();return}
   }
   if(route.name==='set'&&ds.itph!==undefined&&cfgEdit){const [si,ii]=ds.itph.split('.').map(Number),it=cfgEdit.lists[editTab][si].items[ii];it.type=t.checked?'photo':'check';render();return}
